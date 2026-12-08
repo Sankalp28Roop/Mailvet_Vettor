@@ -1,0 +1,203 @@
+@import "tailwindcss";
+
+@theme inline {
+  --font-sans: var(--font-geist-sans), ui-sans-serif, system-ui, sans-serif;
+  --font-mono: var(--font-geist-mono), ui-monospace, SFMono-Regular, monospace;
+}
+
+:root {
+  --background: #050505;
+  --foreground: #fafafa;
+}
+
+body {
+  background-color: #050505;
+  color: #fafafa;
+  font-family: var(--font-sans);
+}
+
+/* Luxury gold diagonal shimmer sweep */
+@keyframes gold-shimmer {
+  0% {
+    transform: translateX(-140%) skewX(-20deg);
+  }
+  100% {
+    transform: translateX(240%) skewX(-20deg);
+  }
+}
+
+.btn-gold-shimmer {
+  position: relative;
+  overflow: hidden;
+}
+
+.btn-gold-shimmer::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  width: 45%;
+  background: linear-gradient(
+    90deg,
+    transparent,
+    rgba(255, 255, 255, 0.45),
+    transparent
+  );
+  transform: translateX(-140%) skewX(-20deg);
+  pointer-events: none;
+}
+
+.btn-gold-shimmer:hover::after {
+  animation: gold-shimmer 0.85s ease-out;
+}
+
+/* Subtle CSS starlight glints */
+@keyframes sparkle-twinkle {
+  0%,
+  100% {
+    opacity: 0.15;
+    transform: scale(0.85);
+  }
+  50% {
+    opacity: 0.7;
+    transform: scale(1.15);
+  }
+}
+
+.gold-sparkle {
+  animation: sparkle-twinkle 4s ease-in-out infinite;
+}
+
+.gold-sparkle-delayed {
+  animation: sparkle-twinkle 5.5s ease-in-out 1.8s infinite;
+}
+
+/* Cinematic 2.0s Launch Splash Sequence */
+@keyframes splash-spring-in {
+  0% {
+    opacity: 0;
+    transform: scale(0.76);
+  }
+  65% {
+    opacity: 1;
+    transform: scale(1.04);
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+@keyframes logo-sheen {
+  0% {
+    transform: translateX(-160%) skewX(-22deg);
+  }
+  100% {
+    transform: translateX(260%) skewX(-22deg);
+  }
+}
+
+@keyframes splash-orbital-spin {
+  0% {
+    transform: rotate(0deg);
+  }
+  100% {
+    transform: rotate(360deg);
+  }
+}
+
+@keyframes splash-progress-fill {
+  0% {
+    width: 0%;
+  }
+  100% {
+    width: 100%;
+  }
+}
+
+@keyframes splash-text-up {
+  0% {
+    opacity: 0;
+    transform: translateY(12px);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes splash-cinematic-exit {
+  0% {
+    opacity: 1;
+    transform: scale(1);
+  }
+  100% {
+    opacity: 0;
+    transform: scale(1.04);
+  }
+}
+
+.splash-spring-in {
+  animation: splash-spring-in 0.55s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+.splash-orbital-ring {
+  animation: splash-orbital-spin 8s linear infinite;
+}
+
+.splash-logo-sheen::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  width: 48%;
+  background: linear-gradient(
+    90deg,
+    transparent,
+    rgba(243, 215, 122, 0.6),
+    rgba(255, 255, 255, 0.45),
+    transparent
+  );
+  transform: translateX(-160%) skewX(-22deg);
+  animation: logo-sheen 0.95s ease-in-out 0.38s forwards;
+  pointer-events: none;
+}
+
+.splash-wordmark-up {
+  opacity: 0;
+  animation: splash-text-up 0.6s cubic-bezier(0.22, 1, 0.36, 1) 0.55s forwards;
+}
+
+.splash-progress-bar {
+  width: 0%;
+  animation: splash-progress-fill 0.95s cubic-bezier(0.4, 0, 0.2, 1) 0.55s forwards;
+}
+
+.splash-cinematic-exit {
+  animation: splash-cinematic-exit 0.4s ease-in 1.65s forwards;
+}
+
+/* Full-viewport architectural dot grid */
+.bg-dot-grid {
+  background-image: radial-gradient(
+    rgba(255, 255, 255, 0.035) 1px,
+    transparent 1px
+  );
+  background-size: 24px 24px;
+}
+
+::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+
+::-webkit-scrollbar-track {
+  background: #050505;
+}
+
+::-webkit-scrollbar-thumb {
+  background: #26262b;
+  border-radius: 9999px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: #3f3f46;
+}

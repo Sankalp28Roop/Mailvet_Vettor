@@ -1,0 +1,53 @@
+import type { Metadata } from "next";
+import { Geist, Geist_Mono } from "next/font/google";
+import { KeysGuideModal } from "@/components/KeysGuideModal";
+import { LaunchSplash } from "@/components/LaunchSplash";
+import "./globals.css";
+
+const geistSans = Geist({
+  variable: "--font-geist-sans",
+  subsets: ["latin"],
+});
+
+const geistMono = Geist_Mono({
+  variable: "--font-geist-mono",
+  subsets: ["latin"],
+});
+
+export const metadata: Metadata = {
+  title: "MailVet — Executive Email Analyst & Career Advisor",
+  description:
+    "100% local-first AI executive email analyst. Evaluate career, academic, and professional opportunities strictly against your resume.",
+  openGraph: {
+    title: "MailVet — Executive Email Analyst & Career Advisor",
+    description:
+      "Zero-server AI career copilot: parse resumes locally, detect scams and career gaps, and tailor ATS-ready applications.",
+    images: [{ url: "/logo.png", width: 1024, height: 1024, alt: "MailVet" }],
+  },
+  twitter: {
+    card: "summary_large_image",
+    title: "MailVet — Executive Email Analyst & Career Advisor",
+    description:
+      "100% local-first AI career copilot & executive email analyst.",
+    images: ["/logo.png"],
+  },
+};
+
+export default function RootLayout({
+  children,
+}: Readonly<{
+  children: React.ReactNode;
+}>) {
+  return (
+    <html
+      lang="en"
+      className={`${geistSans.variable} ${geistMono.variable} dark h-full antialiased`}
+    >
+      <body className="min-h-full flex flex-col bg-[#050505] text-[#FAFAFA] selection:bg-[#E5C158]/25 selection:text-[#FAFAFA]">
+        <LaunchSplash />
+        {children}
+        <KeysGuideModal />
+      </body>
+    </html>
+  );
+}
