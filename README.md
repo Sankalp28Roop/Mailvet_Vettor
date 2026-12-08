@@ -6,14 +6,14 @@ All PDF/DOCX/EML parsing, resume storage, job matching, ATS resume tailoring, an
 
 ## Product Screenshots
 
-### 1. BYOK Keys & Privacy Setup Guide
+### 1. Full-Landscape Executive Dashboard
+![MailVet Full-Landscape Executive Dashboard](./docs/screenshots/dashboard-workspace.jpg)
+
+### 2. BYOK Keys & Privacy Setup Guide
 ![MailVet BYOK Keys & Privacy Setup Guide](./docs/screenshots/byok-keys-guide.png)
 
-### 2. Student-Friendly Subscription Plans
+### 3. Student-Friendly Subscription Plans
 ![MailVet Student-Friendly Subscription Plans](./docs/screenshots/subscription-plans.jpg)
-
-### 3. Full-Landscape Executive Dashboard
-![MailVet Full-Landscape Executive Dashboard](./docs/screenshots/dashboard-workspace.jpg)
 
 ## Zero-Server Local-First Architecture
 
