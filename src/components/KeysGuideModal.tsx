@@ -125,21 +125,21 @@ export function KeysGuideModal() {
           aria-modal="true"
           aria-labelledby="keys-guide-title"
         >
-          <div className="flex max-h-[90vh] w-full max-w-2xl flex-col overflow-hidden rounded-2xl border border-[#26262B] bg-[#0E0E10] shadow-2xl shadow-black/80">
+          <div className="flex max-h-[92vh] w-full max-w-4xl flex-col overflow-hidden rounded-2xl border border-[#26262B] bg-[#0E0E10] shadow-2xl shadow-black/80">
             {/* Modal Header */}
-            <div className="flex items-start justify-between gap-3 border-b border-[#26262B] px-6 py-4">
-              <div className="flex items-center gap-3">
-                <div className="flex h-10 w-10 items-center justify-center rounded-xl border border-[#26262B] bg-[#141417] text-[#E5C158]">
+            <div className="flex items-start justify-between gap-4 border-b border-[#26262B] px-7 py-5 sm:px-8">
+              <div className="flex items-center gap-3.5">
+                <div className="flex h-11 w-11 items-center justify-center rounded-xl border border-[#26262B] bg-[#141417] text-[#E5C158]">
                   <KeyRound className="h-5 w-5" />
                 </div>
                 <div>
                   <h2
                     id="keys-guide-title"
-                    className="text-base sm:text-lg font-semibold text-[#FAFAFA]"
+                    className="text-lg sm:text-xl font-semibold text-[#FAFAFA]"
                   >
                     BYOK Keys &amp; Privacy Setup Guide
                   </h2>
-                  <p className="text-xs sm:text-sm text-[#A1A1AA]">
+                  <p className="text-sm text-[#A1A1AA]">
                     Claim your own free keys in ~60 seconds — saved only in
                     your browser
                   </p>
@@ -157,9 +157,9 @@ export function KeysGuideModal() {
             </div>
 
             {/* Scrollable Content */}
-            <div className="flex-1 space-y-4 overflow-y-auto px-6 py-5">
+            <div className="flex-1 space-y-4 overflow-y-auto px-7 py-6 sm:px-8">
               {/* Top Disclaimer Banner */}
-              <div className="flex items-start gap-3 rounded-xl border border-[#E5C158]/35 bg-[#141417] p-4 text-xs sm:text-sm leading-relaxed text-[#D4D4D8]">
+              <div className="flex items-start gap-3 rounded-xl border border-[#E5C158]/35 bg-[#141417] p-4 sm:p-5 text-sm leading-relaxed text-[#D4D4D8]">
                 <ShieldCheck className="mt-0.5 h-5 w-5 shrink-0 text-[#E5C158]" />
                 <p>
                   <strong className="text-[#FAFAFA]">
@@ -540,7 +540,7 @@ export function KeysGuideModal() {
             </div>
 
             {/* Modal Footer */}
-            <div className="flex flex-wrap items-center justify-between gap-3 border-t border-[#26262B] px-6 py-4">
+            <div className="flex flex-wrap items-center justify-between gap-3 border-t border-[#26262B] px-7 py-4 sm:px-8">
               <button
                 type="button"
                 onClick={handleClearAll}

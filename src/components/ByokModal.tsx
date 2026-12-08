@@ -58,20 +58,20 @@ export function ByokModal({
       aria-modal="true"
       aria-labelledby="byok-modal-title"
     >
-      <div className="w-full max-w-lg rounded-2xl border border-[#26262B] bg-[#0E0E10] p-6 shadow-2xl shadow-black/70">
+      <div className="w-full max-w-2xl rounded-2xl border border-[#26262B] bg-[#0E0E10] p-7 shadow-2xl shadow-black/70 sm:p-8">
         <div className="flex items-start justify-between gap-3">
-          <div className="flex items-center gap-2.5">
-            <div className="flex h-9 w-9 items-center justify-center rounded-xl border border-[#26262B] bg-[#141417] text-[#E5C158]">
-              <KeyRound className="h-4 w-4" />
+          <div className="flex items-center gap-3">
+            <div className="flex h-11 w-11 items-center justify-center rounded-xl border border-[#26262B] bg-[#141417] text-[#E5C158]">
+              <KeyRound className="h-5 w-5" />
             </div>
             <div>
               <h2
                 id="byok-modal-title"
-                className="text-base font-semibold text-[#FAFAFA]"
+                className="text-lg sm:text-xl font-semibold text-[#FAFAFA]"
               >
                 Direct Browser AI Setup
               </h2>
-              <p className="text-xs text-[#A1A1AA]">
+              <p className="text-sm text-[#A1A1AA]">
                 Runs 100% from your browser—zero keys or resumes touch our server
               </p>
             </div>

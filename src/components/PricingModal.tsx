@@ -20,17 +20,17 @@ export function PricingModal({
       role="dialog"
       aria-modal="true"
     >
-      <div className="my-8 w-full max-w-4xl rounded-2xl border border-[#26262B] bg-[#0E0E10] p-6 shadow-2xl shadow-black/70">
-        <div className="mb-5 flex items-start justify-between gap-3">
-          <div className="flex items-center gap-2.5">
-            <div className="flex h-9 w-9 items-center justify-center rounded-xl border border-[#26262B] bg-[#141417] text-[#E5C158]">
-              <Sparkles className="h-4 w-4" />
+      <div className="my-8 w-full max-w-6xl rounded-2xl border border-[#26262B] bg-[#0E0E10] p-7 shadow-2xl shadow-black/70 sm:p-9">
+        <div className="mb-6 flex items-start justify-between gap-3">
+          <div className="flex items-center gap-3">
+            <div className="flex h-11 w-11 items-center justify-center rounded-xl border border-[#26262B] bg-[#141417] text-[#E5C158]">
+              <Sparkles className="h-5 w-5" />
             </div>
             <div>
-              <h2 className="text-base font-semibold text-[#FAFAFA]">
+              <h2 className="text-lg sm:text-xl font-semibold text-[#FAFAFA]">
                 Upgrade MailVet — Student-Friendly Passes
               </h2>
-              <p className="text-xs text-[#A1A1AA]">
+              <p className="text-sm text-[#A1A1AA]">
                 Pay via UPI, GPay, PhonePe, Paytm, or Cards
               </p>
             </div>
