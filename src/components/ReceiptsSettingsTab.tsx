@@ -6,6 +6,7 @@ import {
   Download,
   Image as ImageIcon,
   MailCheck,
+  Puzzle,
   Send,
   Settings2,
   ShieldCheck,
@@ -356,6 +357,51 @@ export function ReceiptsSettingsTab({
                 MailVet/Submitted
               </code>
               .
+            </li>
+          </ol>
+        </div>
+
+        {/* Free Direct Chrome Extension Download Card */}
+        <div className="rounded-xl border border-[#E5C158]/30 bg-[#141417] p-4">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div className="flex items-center gap-2">
+              <Puzzle className="h-4 w-4 text-[#E5C158]" />
+              <span className="text-sm font-semibold text-[#FAFAFA]">
+                MailVet Auto-Fill Extension
+              </span>
+            </div>
+            <a
+              href="/mailvet-extension.zip"
+              download="mailvet-extension.zip"
+              className="btn-gold-shimmer inline-flex items-center gap-1.5 rounded-lg bg-gradient-to-r from-[#F3D77A] via-[#D4AF37] to-[#B08420] px-3 py-1.5 text-xs font-semibold text-[#09090B] shadow-sm transition hover:brightness-105"
+            >
+              <Download className="h-3.5 w-3.5" />
+              Download Extension (.zip)
+            </a>
+          </div>
+
+          <p className="mt-2 text-xs text-[#A1A1AA]">
+            Install free on Chrome, Brave, Edge, or Arc in 30 seconds (no store
+            account required):
+          </p>
+
+          <ol className="mt-2.5 list-decimal space-y-1 pl-4 text-xs text-[#D4D4D8]">
+            <li>
+              Download and unzip{" "}
+              <code className="rounded bg-[#0E0E10] px-1.5 py-0.5 font-mono text-[#E5C158]">
+                mailvet-extension.zip
+              </code>
+              .
+            </li>
+            <li>
+              Open{" "}
+              <code className="rounded bg-[#0E0E10] px-1.5 py-0.5 font-mono text-[#FAFAFA]">
+                chrome://extensions
+              </code>{" "}
+              and toggle <strong>Developer mode</strong> ON (top right).
+            </li>
+            <li>
+              Click <strong>Load unpacked</strong> and select the unzipped folder.
             </li>
           </ol>
         </div>
