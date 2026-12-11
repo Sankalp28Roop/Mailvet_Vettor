@@ -5,6 +5,7 @@ import {
   Copy,
   Download,
   Image as ImageIcon,
+  Loader2,
   MailCheck,
   Puzzle,
   Send,
@@ -40,6 +41,35 @@ export function ReceiptsSettingsTab({
   const [statusMsg, setStatusMsg] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [copiedFilter, setCopiedFilter] = useState(false);
+  const [downloadingExt, setDownloadingExt] = useState(false);
+  const [downloadedExt, setDownloadedExt] = useState(false);
+
+  const handleDownloadExtension = async () => {
+    if (downloadingExt) return;
+    setDownloadingExt(true);
+    try {
+      const res = await fetch("/mailvet-extension.zip", { cache: "force-cache" });
+      if (!res.ok) throw new Error("Download failed");
+      const blob = await res.blob();
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = "mailvet-extension.zip";
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      URL.revokeObjectURL(url);
+      setDownloadedExt(true);
+      setTimeout(() => setDownloadedExt(false), 3000);
+    } catch {
+      const a = document.createElement("a");
+      a.href = "/mailvet-extension.zip";
+      a.download = "mailvet-extension.zip";
+      a.click();
+    } finally {
+      setDownloadingExt(false);
+    }
+  };
 
   const subject = `[MailVet-Applied] ${company || "<Company>"} - ${role || "<Role>"}`;
 
@@ -370,14 +400,29 @@ export function ReceiptsSettingsTab({
                 MailVet Auto-Fill Extension
               </span>
             </div>
-            <a
-              href="/mailvet-extension.zip"
-              download="mailvet-extension.zip"
-              className="btn-gold-shimmer inline-flex items-center gap-1.5 rounded-lg bg-gradient-to-r from-[#F3D77A] via-[#D4AF37] to-[#B08420] px-3 py-1.5 text-xs font-semibold text-[#09090B] shadow-sm transition hover:brightness-105"
+            <button
+              type="button"
+              onClick={() => void handleDownloadExtension()}
+              disabled={downloadingExt}
+              className="btn-gold-shimmer inline-flex items-center gap-1.5 rounded-lg bg-gradient-to-r from-[#F3D77A] via-[#D4AF37] to-[#B08420] px-3 py-1.5 text-xs font-semibold text-[#09090B] shadow-sm transition hover:brightness-105 disabled:opacity-70"
             >
-              <Download className="h-3.5 w-3.5" />
-              Download Extension (.zip)
-            </a>
+              {downloadingExt ? (
+                <>
+                  <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                  Downloading...
+                </>
+              ) : downloadedExt ? (
+                <>
+                  <Check className="h-3.5 w-3.5" />
+                  Downloaded!
+                </>
+              ) : (
+                <>
+                  <Download className="h-3.5 w-3.5" />
+                  Download Extension (.zip)
+                </>
+              )}
+            </button>
           </div>
 
           <p className="mt-2 text-xs text-[#A1A1AA]">
