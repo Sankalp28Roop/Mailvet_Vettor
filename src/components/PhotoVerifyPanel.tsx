@@ -368,6 +368,37 @@ export function PhotoVerifyPanel({
         </div>
       )}
 
+      {!cameraOpen && (
+        <div className="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[#26262B] bg-[#141417] px-4 py-3">
+          <div className="text-xs sm:text-sm text-[#A1A1AA]">
+            {photoDataUrl
+              ? verification?.verified
+                ? "Live webcam match confirmed."
+                : "Ready for live webcam comparison."
+              : "Step 1: Upload a photo above • Step 2: Verify live via webcam."}
+          </div>
+          <button
+            type="button"
+            onClick={() => {
+              if (!photoDataUrl) {
+                setPanelError(
+                  "Please upload your candidate photograph above first, then click Verify Live via Webcam."
+                );
+                return;
+              }
+              void openWebcam();
+            }}
+            disabled={isVerifying}
+            className="btn-gold-shimmer inline-flex items-center gap-1.5 rounded-xl bg-gradient-to-r from-[#F3D77A] via-[#D4AF37] to-[#B08420] px-4 py-2 text-xs sm:text-sm font-semibold text-[#09090B] transition disabled:opacity-60"
+          >
+            <Camera className="h-4 w-4" />
+            {verification?.verified
+              ? "Re-Verify via Webcam"
+              : "Verify Live via Webcam"}
+          </button>
+        </div>
+      )}
+
       {panelError && (
         <p className="mt-3 rounded-lg border border-rose-500/30 bg-rose-950/25 px-3 py-2 text-xs text-rose-200">
           {panelError}
