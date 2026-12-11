@@ -19,7 +19,7 @@ const ALLOWED_EXT = [".jpg", ".jpeg", ".png", ".webp"];
 
 interface PhotoVerifyPanelProps {
   photoDataUrl: string;
-  onPhotoChange: (dataUrl: string) => void;
+  onPhotoChange: (dataUrl: string, fileName?: string | null) => void;
   verification: LocalFaceVerification | null;
   onVerificationChange: (val: LocalFaceVerification | null) => void;
 }
@@ -85,7 +85,7 @@ export function PhotoVerifyPanel({
     const reader = new FileReader();
     reader.onload = () => {
       if (typeof reader.result === "string") {
-        onPhotoChange(reader.result);
+        onPhotoChange(reader.result, file.name);
         onVerificationChange(null);
       }
     };
@@ -332,7 +332,7 @@ export function PhotoVerifyPanel({
                 <button
                   type="button"
                   onClick={() => {
-                    onPhotoChange("");
+                    onPhotoChange("", null);
                     onVerificationChange(null);
                     setMismatchState(false);
                     setPanelError(null);

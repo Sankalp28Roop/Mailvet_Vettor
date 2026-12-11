@@ -16,7 +16,7 @@ interface ResumePanelProps {
   mode: "file" | "text";
   onModeChange: (mode: "file" | "text") => void;
   resumeFileName: string | null;
-  onParsedResume: (text: string, fileName: string | null) => void;
+  onParsedResume: (text: string, fileName: string | null, fileSize?: number) => void;
   resumeText: string;
   onTextChange: (text: string) => void;
   saveToIndexedDb: boolean;
@@ -44,7 +44,7 @@ export function ResumePanel({
     onError(null);
     try {
       const extracted = await parseResumeFileClient(file);
-      onParsedResume(extracted, file.name);
+      onParsedResume(extracted, file.name, file.size);
     } catch (err) {
       onError(
         err instanceof Error ? err.message : "Failed to parse resume file."
@@ -222,7 +222,7 @@ export function ResumePanel({
       <label className="mt-4 flex cursor-pointer items-center justify-between gap-3 rounded-xl border border-[#26262B] bg-[#141417] px-3.5 py-2.5 text-xs sm:text-sm text-[#A1A1AA]">
         <span className="inline-flex items-center gap-2">
           <Database className="h-3.5 w-3.5 text-[#E5C158]" />
-          <span>Save on this device (IndexedDB) — opt-in only</span>
+          <span>Save on this device (IndexedDB) — auto-saved locally</span>
         </span>
         <input
           type="checkbox"

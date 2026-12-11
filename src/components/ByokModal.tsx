@@ -178,11 +178,15 @@ export function ByokModal({
                   className="mt-0.5 h-3.5 w-3.5 rounded border-[#2A2A30] bg-[#0E0E10]"
                 />
                 <span>
-                  Remember key across browser restarts (
+                  Remember key on this device (
                   <code className="font-mono text-[11px] text-[#FAFAFA]">
                     localStorage
                   </code>
-                  ). Leave unchecked to keep it in{" "}
+                  ).{" "}
+                  <span className="text-[#E5C158]">
+                    Uncheck on public or lab computers
+                  </span>{" "}
+                  to use{" "}
                   <code className="font-mono text-[11px] text-[#FAFAFA]">
                     sessionStorage
                   </code>{" "}

@@ -27,8 +27,30 @@ export interface LocalFaceVerification {
   verifiedAt: string;
 }
 
+export interface LocalResumeRecord {
+  text: string;
+  fileName: string | null;
+  fileSize?: number;
+  updatedAt: string;
+}
+
+export interface LocalPhotoRecord {
+  dataUrl: string;
+  fileName: string | null;
+  updatedAt: string;
+}
+
+export type SignatureInputMode = "draw" | "upload";
+
+export interface LocalSignatureRecord {
+  dataUrl: string;
+  mode: SignatureInputMode;
+  updatedAt: string;
+}
+
 const SESSION_CONFIG_KEY = "mailvet_ai_config_session";
 const LOCAL_CONFIG_KEY = "mailvet_ai_config_local";
+const LOCAL_IDB_PREF_KEY = "mailvet_persist_idb_pref";
 const SESSION_RESUME_KEY = "mailvet_resume_session";
 const SESSION_HISTORY_KEY = "mailvet_history_session";
 const SESSION_PHOTO_KEY = "mailvet_photo_session";
@@ -43,7 +65,7 @@ export const AI_CONFIG_CHANGED_EVENT = "mailvet-ai-config-changed";
 export const DEFAULT_AI_CONFIG: LocalAiConfig = {
   provider: "gemini",
   geminiKey: "",
-  persistKeyInLocalStorage: false,
+  persistKeyInLocalStorage: true,
   ollamaUrl: "http://localhost:11434",
   ollamaModel: "llama3.1",
   jsearchKey: "",
@@ -98,16 +120,57 @@ async function idbSet(key: string, value: unknown): Promise<void> {
   }
 }
 
+async function idbDelete(key: string): Promise<void> {
+  try {
+    const db = await openVaultDb();
+    await new Promise<void>((resolve) => {
+      const tx = db.transaction(IDB_STORE, "readwrite");
+      const store = tx.objectStore(IDB_STORE);
+      store.delete(key);
+      tx.oncomplete = () => resolve();
+      tx.onerror = () => resolve();
+    });
+  } catch {
+    // Ignore IDB delete errors
+  }
+}
+
+export function loadPersistIndexedDbPref(): boolean {
+  if (typeof window === "undefined") return true;
+  try {
+    const raw = localStorage.getItem(LOCAL_IDB_PREF_KEY);
+    if (raw === "false") return false;
+  } catch {
+    // Ignore storage errors
+  }
+  return true;
+}
+
+export function savePersistIndexedDbPref(enabled: boolean): void {
+  if (typeof window === "undefined") return;
+  try {
+    localStorage.setItem(LOCAL_IDB_PREF_KEY, enabled ? "true" : "false");
+  } catch {
+    // Ignore storage errors
+  }
+}
+
 export function loadAiConfig(): LocalAiConfig {
   if (typeof window === "undefined") return DEFAULT_AI_CONFIG;
   try {
     const sessionRaw = sessionStorage.getItem(SESSION_CONFIG_KEY);
     if (sessionRaw) {
-      return { ...DEFAULT_AI_CONFIG, ...(JSON.parse(sessionRaw) as Partial<LocalAiConfig>) };
+      return {
+        ...DEFAULT_AI_CONFIG,
+        ...(JSON.parse(sessionRaw) as Partial<LocalAiConfig>),
+      };
     }
     const localRaw = localStorage.getItem(LOCAL_CONFIG_KEY);
     if (localRaw) {
-      return { ...DEFAULT_AI_CONFIG, ...(JSON.parse(localRaw) as Partial<LocalAiConfig>) };
+      return {
+        ...DEFAULT_AI_CONFIG,
+        ...(JSON.parse(localRaw) as Partial<LocalAiConfig>),
+      };
     }
   } catch {
     // Ignore storage errors
@@ -137,7 +200,6 @@ export function clearAiKeyOnly(): LocalAiConfig {
   const cleared: LocalAiConfig = {
     ...current,
     geminiKey: "",
-    persistKeyInLocalStorage: false,
   };
   saveAiConfig(cleared);
   return cleared;
@@ -151,21 +213,29 @@ export function clearAllSavedKeys(): LocalAiConfig {
     geminiKey: "",
     jsearchKey: "",
     googleClientId: "",
-    persistKeyInLocalStorage: false,
   };
   saveAiConfig(cleared);
   return cleared;
 }
 
 export async function saveResumeLocally(
-  resumeText: string,
+  record: LocalResumeRecord,
   saveInIndexedDb: boolean
 ): Promise<void> {
   if (typeof window === "undefined") return;
   try {
-    sessionStorage.setItem(SESSION_RESUME_KEY, resumeText);
-    if (saveInIndexedDb) {
-      await idbSet("resumeText", resumeText);
+    if (record.text.trim()) {
+      sessionStorage.setItem(SESSION_RESUME_KEY, JSON.stringify(record));
+      if (saveInIndexedDb) {
+        await idbSet("resumeRecord", record);
+      } else {
+        await idbDelete("resumeRecord");
+        await idbDelete("resumeText");
+      }
+    } else {
+      sessionStorage.removeItem(SESSION_RESUME_KEY);
+      await idbDelete("resumeRecord");
+      await idbDelete("resumeText");
     }
   } catch {
     // Ignore storage errors
@@ -174,24 +244,56 @@ export async function saveResumeLocally(
 
 export async function loadResumeLocally(): Promise<{
   resumeText: string;
+  fileName: string | null;
+  fileSize?: number;
+  updatedAt?: string;
   fromIndexedDb: boolean;
 }> {
   if (typeof window === "undefined") {
-    return { resumeText: "", fromIndexedDb: false };
+    return { resumeText: "", fileName: null, fromIndexedDb: false };
   }
   try {
     const sessionVal = sessionStorage.getItem(SESSION_RESUME_KEY);
     if (sessionVal) {
-      return { resumeText: sessionVal, fromIndexedDb: false };
+      if (sessionVal.startsWith("{")) {
+        const parsed = JSON.parse(sessionVal) as LocalResumeRecord;
+        if (parsed.text) {
+          return {
+            resumeText: parsed.text,
+            fileName: parsed.fileName ?? null,
+            fileSize: parsed.fileSize,
+            updatedAt: parsed.updatedAt,
+            fromIndexedDb: false,
+          };
+        }
+      } else {
+        return { resumeText: sessionVal, fileName: null, fromIndexedDb: false };
+      }
     }
-    const idbVal = await idbGet<string>("resumeText");
-    if (idbVal) {
-      return { resumeText: idbVal, fromIndexedDb: true };
+
+    const idbRecord = await idbGet<LocalResumeRecord>("resumeRecord");
+    if (idbRecord?.text) {
+      return {
+        resumeText: idbRecord.text,
+        fileName: idbRecord.fileName ?? null,
+        fileSize: idbRecord.fileSize,
+        updatedAt: idbRecord.updatedAt,
+        fromIndexedDb: true,
+      };
+    }
+
+    const legacyIdbText = await idbGet<string>("resumeText");
+    if (legacyIdbText) {
+      return {
+        resumeText: legacyIdbText,
+        fileName: null,
+        fromIndexedDb: true,
+      };
     }
   } catch {
     // Ignore storage errors
   }
-  return { resumeText: "", fromIndexedDb: false };
+  return { resumeText: "", fileName: null, fromIndexedDb: false };
 }
 
 export async function saveAnalysisHistoryLocally(
@@ -230,66 +332,125 @@ export async function loadAnalysisHistoryLocally(): Promise<
 
 export async function savePhotoLocally(
   photoDataUrl: string,
-  saveInIndexedDb: boolean
+  saveInIndexedDb: boolean,
+  fileName: string | null = null
 ): Promise<void> {
   if (typeof window === "undefined") return;
   try {
     if (photoDataUrl) {
-      sessionStorage.setItem(SESSION_PHOTO_KEY, photoDataUrl);
+      const record: LocalPhotoRecord = {
+        dataUrl: photoDataUrl,
+        fileName,
+        updatedAt: new Date().toISOString(),
+      };
+      sessionStorage.setItem(SESSION_PHOTO_KEY, JSON.stringify(record));
+      if (saveInIndexedDb) {
+        await idbSet("candidatePhotoRecord", record);
+      } else {
+        await idbDelete("candidatePhotoRecord");
+        await idbDelete("candidatePhoto");
+      }
     } else {
       sessionStorage.removeItem(SESSION_PHOTO_KEY);
-    }
-    if (saveInIndexedDb) {
-      await idbSet("candidatePhoto", photoDataUrl);
+      await idbDelete("candidatePhotoRecord");
+      await idbDelete("candidatePhoto");
     }
   } catch {
     // Ignore storage errors
   }
 }
 
-export async function loadPhotoLocally(): Promise<string> {
-  if (typeof window === "undefined") return "";
+export async function loadPhotoLocally(): Promise<{
+  dataUrl: string;
+  fileName: string | null;
+}> {
+  if (typeof window === "undefined") return { dataUrl: "", fileName: null };
   try {
     const s = sessionStorage.getItem(SESSION_PHOTO_KEY);
-    if (s) return s;
-    const idbVal = await idbGet<string>("candidatePhoto");
-    if (idbVal) return idbVal;
+    if (s) {
+      if (s.startsWith("{")) {
+        const parsed = JSON.parse(s) as LocalPhotoRecord;
+        return { dataUrl: parsed.dataUrl || "", fileName: parsed.fileName ?? null };
+      }
+      return { dataUrl: s, fileName: null };
+    }
+    const idbRecord = await idbGet<LocalPhotoRecord>("candidatePhotoRecord");
+    if (idbRecord?.dataUrl) {
+      return {
+        dataUrl: idbRecord.dataUrl,
+        fileName: idbRecord.fileName ?? null,
+      };
+    }
+    const legacyPhoto = await idbGet<string>("candidatePhoto");
+    if (legacyPhoto) return { dataUrl: legacyPhoto, fileName: null };
   } catch {
     // Ignore storage errors
   }
-  return "";
+  return { dataUrl: "", fileName: null };
 }
 
 export async function saveSignatureLocally(
   signatureDataUrl: string,
-  saveInIndexedDb: boolean
+  saveInIndexedDb: boolean,
+  mode: SignatureInputMode = "draw"
 ): Promise<void> {
   if (typeof window === "undefined") return;
   try {
     if (signatureDataUrl) {
-      sessionStorage.setItem(SESSION_SIGNATURE_KEY, signatureDataUrl);
+      const record: LocalSignatureRecord = {
+        dataUrl: signatureDataUrl,
+        mode,
+        updatedAt: new Date().toISOString(),
+      };
+      sessionStorage.setItem(SESSION_SIGNATURE_KEY, JSON.stringify(record));
+      if (saveInIndexedDb) {
+        await idbSet("candidateSignatureRecord", record);
+      } else {
+        await idbDelete("candidateSignatureRecord");
+        await idbDelete("candidateSignature");
+      }
     } else {
       sessionStorage.removeItem(SESSION_SIGNATURE_KEY);
-    }
-    if (saveInIndexedDb) {
-      await idbSet("candidateSignature", signatureDataUrl);
+      await idbDelete("candidateSignatureRecord");
+      await idbDelete("candidateSignature");
     }
   } catch {
     // Ignore storage errors
   }
 }
 
-export async function loadSignatureLocally(): Promise<string> {
-  if (typeof window === "undefined") return "";
+export async function loadSignatureLocally(): Promise<{
+  dataUrl: string;
+  mode: SignatureInputMode;
+}> {
+  if (typeof window === "undefined") return { dataUrl: "", mode: "draw" };
   try {
     const s = sessionStorage.getItem(SESSION_SIGNATURE_KEY);
-    if (s) return s;
-    const idbVal = await idbGet<string>("candidateSignature");
-    if (idbVal) return idbVal;
+    if (s) {
+      if (s.startsWith("{")) {
+        const parsed = JSON.parse(s) as LocalSignatureRecord;
+        return {
+          dataUrl: parsed.dataUrl || "",
+          mode: parsed.mode === "upload" ? "upload" : "draw",
+        };
+      }
+      return { dataUrl: s, mode: "draw" };
+    }
+    const idbRecord = await idbGet<LocalSignatureRecord>(
+      "candidateSignatureRecord"
+    );
+    if (idbRecord?.dataUrl) {
+      return {
+        dataUrl: idbRecord.dataUrl,
+        mode: idbRecord.mode === "upload" ? "upload" : "draw",
+      };
+    }
+    const legacySig = await idbGet<string>("candidateSignature");
+    if (legacySig) return { dataUrl: legacySig, mode: "draw" };
   } catch {
     // Ignore storage errors
   }
-  return "";
+  return { dataUrl: "", mode: "draw" };
 }
 
 export async function saveFaceVerificationLocally(
@@ -303,11 +464,14 @@ export async function saveFaceVerificationLocally(
         SESSION_FACE_VERIFY_KEY,
         JSON.stringify(verification)
       );
+      if (saveInIndexedDb) {
+        await idbSet("faceVerification", verification);
+      } else {
+        await idbDelete("faceVerification");
+      }
     } else {
       sessionStorage.removeItem(SESSION_FACE_VERIFY_KEY);
-    }
-    if (saveInIndexedDb) {
-      await idbSet("faceVerification", verification);
+      await idbDelete("faceVerification");
     }
   } catch {
     // Ignore storage errors

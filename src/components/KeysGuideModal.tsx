@@ -59,10 +59,13 @@ export function KeysGuideModal() {
     });
 
     const handleSync = () => syncFromVault();
+    const handleOpen = () => setIsOpen(true);
     window.addEventListener(AI_CONFIG_CHANGED_EVENT, handleSync);
+    window.addEventListener("mailvet-open-keys-guide", handleOpen);
     return () => {
       active = false;
       window.removeEventListener(AI_CONFIG_CHANGED_EVENT, handleSync);
+      window.removeEventListener("mailvet-open-keys-guide", handleOpen);
     };
   }, []);
 

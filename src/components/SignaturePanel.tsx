@@ -17,7 +17,7 @@ const ALLOWED_EXT = [".png", ".jpg", ".jpeg", ".webp"];
 
 interface SignaturePanelProps {
   signatureDataUrl: string;
-  onSignatureChange: (dataUrl: string) => void;
+  onSignatureChange: (dataUrl: string, mode?: "draw" | "upload") => void;
 }
 
 export function SignaturePanel({
@@ -53,7 +53,7 @@ export function SignaturePanel({
     const reader = new FileReader();
     reader.onload = () => {
       if (typeof reader.result === "string") {
-        onSignatureChange(reader.result);
+        onSignatureChange(reader.result, "upload");
       }
     };
     reader.readAsDataURL(file);
@@ -87,7 +87,7 @@ export function SignaturePanel({
         }
       }
       ctx.putImageData(imageData, 0, 0);
-      onSignatureChange(canvas.toDataURL("image/png"));
+      onSignatureChange(canvas.toDataURL("image/png"), "upload");
     };
     img.src = signatureDataUrl;
   };
@@ -160,7 +160,7 @@ export function SignaturePanel({
     if (!ctx) return;
     strokesRef.current = [];
     ctx.clearRect(0, 0, canvas.width, canvas.height);
-    onSignatureChange("");
+    onSignatureChange("", "draw");
   };
 
   const handleSaveCanvasSignature = () => {
@@ -192,7 +192,7 @@ export function SignaturePanel({
     }
     setError(null);
     dstCtx.putImageData(imgData, 0, 0);
-    onSignatureChange(exportCanvas.toDataURL("image/png"));
+    onSignatureChange(exportCanvas.toDataURL("image/png"), "draw");
     setSavedNotice(true);
     setTimeout(() => setSavedNotice(false), 1800);
   };
@@ -351,7 +351,7 @@ export function SignaturePanel({
                 </button>
                 <button
                   type="button"
-                  onClick={() => onSignatureChange("")}
+                  onClick={() => onSignatureChange("", "upload")}
                   className="inline-flex items-center gap-1 rounded-xl border border-[#26262B] bg-[#16161A] px-3 py-1.5 text-xs font-medium text-[#A1A1AA] hover:border-rose-500/40 hover:text-rose-300"
                 >
                   <X className="h-3.5 w-3.5" />

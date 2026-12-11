@@ -10,7 +10,6 @@ import {
   Crown,
   Eraser,
   ExternalLink,
-  FileText,
   FlaskConical,
   Mail,
   MailCheck,
@@ -26,6 +25,7 @@ import { ByokModal } from "@/components/ByokModal";
 import { EmailPanel } from "@/components/EmailPanel";
 import { Header } from "@/components/Header";
 import { JobsMatchTab } from "@/components/JobsMatchTab";
+import { LocalVaultSummary } from "@/components/LocalVaultSummary";
 import { PhotoVerifyPanel } from "@/components/PhotoVerifyPanel";
 import { PricingModal } from "@/components/PricingModal";
 import { PricingView } from "@/components/PricingView";
@@ -47,12 +47,14 @@ import {
   loadAiConfig,
   loadAnalysisHistoryLocally,
   loadFaceVerificationLocally,
+  loadPersistIndexedDbPref,
   loadPhotoLocally,
   loadResumeLocally,
   loadSignatureLocally,
   saveAiConfig,
   saveAnalysisHistoryLocally,
   saveFaceVerificationLocally,
+  savePersistIndexedDbPref,
   savePhotoLocally,
   saveResumeLocally,
   saveSignatureLocally,
@@ -60,6 +62,7 @@ import {
   type LocalAiConfig,
   type LocalAnalysisHistoryItem,
   type LocalFaceVerification,
+  type SignatureInputMode,
 } from "@/lib/local-vault";
 import {
   SAMPLE_EMAIL_BODY,
@@ -78,11 +81,20 @@ export function MailVetWorkspace() {
 
   const [resumeMode, setResumeMode] = useState<"file" | "text">("file");
   const [resumeFileName, setResumeFileName] = useState<string | null>(null);
+  const [resumeFileSize, setResumeFileSize] = useState<number | undefined>(
+    undefined
+  );
+  const [resumeUpdatedAt, setResumeUpdatedAt] = useState<string | undefined>(
+    undefined
+  );
   const [resumeText, setResumeText] = useState("");
-  const [saveToIndexedDb, setSaveToIndexedDb] = useState(false);
+  const [saveToIndexedDb, setSaveToIndexedDb] = useState(true);
 
   const [photoDataUrl, setPhotoDataUrl] = useState("");
+  const [photoFileName, setPhotoFileName] = useState<string | null>(null);
   const [signatureDataUrl, setSignatureDataUrl] = useState("");
+  const [signatureMode, setSignatureMode] =
+    useState<SignatureInputMode>("draw");
   const [faceVerification, setFaceVerification] =
     useState<LocalFaceVerification | null>(null);
 
@@ -137,33 +149,64 @@ export function MailVetWorkspace() {
   useEffect(() => {
     let active = true;
     const loadedConfig = loadAiConfig();
+    const idbPref = loadPersistIndexedDbPref();
     Promise.resolve().then(() => {
       if (!active) return;
       setAiConfig(loadedConfig);
+      setSaveToIndexedDb(idbPref);
     });
 
-    loadResumeLocally().then(({ resumeText: savedText, fromIndexedDb }) => {
-      if (!active || !savedText) return;
-      setResumeText(savedText);
-      setResumeMode("text");
-      setSaveToIndexedDb(fromIndexedDb);
-    });
-
-    loadAnalysisHistoryLocally().then((items) => {
+    Promise.all([
+      loadResumeLocally(),
+      loadAnalysisHistoryLocally(),
+      loadPhotoLocally(),
+      loadSignatureLocally(),
+      loadFaceVerificationLocally(),
+    ]).then(([savedResume, savedHistory, savedPhoto, savedSig, savedFace]) => {
       if (!active) return;
-      setHistory(items);
-    });
+      const restoredLabels: string[] = [];
 
-    loadPhotoLocally().then((p) => {
-      if (active && p) setPhotoDataUrl(p);
-    });
+      if (savedResume.resumeText) {
+        setResumeText(savedResume.resumeText);
+        setResumeFileName(savedResume.fileName);
+        setResumeFileSize(savedResume.fileSize);
+        setResumeUpdatedAt(savedResume.updatedAt);
+        setResumeMode(savedResume.fileName ? "file" : "text");
+        restoredLabels.push("resume");
+      }
 
-    loadSignatureLocally().then((s) => {
-      if (active && s) setSignatureDataUrl(s);
-    });
+      if (savedHistory.length > 0) {
+        setHistory(savedHistory);
+      }
 
-    loadFaceVerificationLocally().then((fv) => {
-      if (active && fv) setFaceVerification(fv);
+      if (savedPhoto.dataUrl) {
+        setPhotoDataUrl(savedPhoto.dataUrl);
+        setPhotoFileName(savedPhoto.fileName);
+        restoredLabels.push("photo");
+      }
+
+      if (savedSig.dataUrl) {
+        setSignatureDataUrl(savedSig.dataUrl);
+        setSignatureMode(savedSig.mode);
+        restoredLabels.push("signature");
+      }
+
+      if (savedFace) {
+        setFaceVerification(savedFace);
+      }
+
+      if (restoredLabels.length > 0) {
+        const formatted =
+          restoredLabels.length === 1
+            ? restoredLabels[0]
+            : `${restoredLabels.slice(0, -1).join(", ")} & ${
+                restoredLabels[restoredLabels.length - 1]
+              }`;
+        setToast(`Restored your saved ${formatted} from this device.`);
+        setTimeout(() => {
+          if (active) setToast(null);
+        }, 4000);
+      }
     });
 
     fetch("/api/entitlements")
@@ -249,31 +292,56 @@ export function MailVetWorkspace() {
     return items.slice(0, 4);
   }, [result, history]);
 
-  const handleResumeUpdate = (nextText: string, fileName: string | null) => {
+  const handleResumeUpdate = (
+    nextText: string,
+    fileName: string | null,
+    fileSize?: number
+  ) => {
+    const updatedAt = new Date().toISOString();
     setResumeText(nextText);
     setResumeFileName(fileName);
+    setResumeFileSize(fileSize);
+    setResumeUpdatedAt(nextText.trim() ? updatedAt : undefined);
     setIsSampleLoaded(false);
-    void saveResumeLocally(nextText, saveToIndexedDb);
+    void saveResumeLocally(
+      { text: nextText, fileName, fileSize, updatedAt },
+      saveToIndexedDb
+    );
   };
 
   const handleToggleIndexedDb = (save: boolean) => {
     setSaveToIndexedDb(save);
-    if (resumeText.trim()) {
-      void saveResumeLocally(resumeText, save);
-    }
-    if (photoDataUrl) void savePhotoLocally(photoDataUrl, save);
-    if (signatureDataUrl) void saveSignatureLocally(signatureDataUrl, save);
-    if (faceVerification) void saveFaceVerificationLocally(faceVerification, save);
+    savePersistIndexedDbPref(save);
+    void saveResumeLocally(
+      {
+        text: resumeText,
+        fileName: resumeFileName,
+        fileSize: resumeFileSize,
+        updatedAt: resumeUpdatedAt || new Date().toISOString(),
+      },
+      save
+    );
+    void savePhotoLocally(photoDataUrl, save, photoFileName);
+    void saveSignatureLocally(signatureDataUrl, save, signatureMode);
+    void saveFaceVerificationLocally(faceVerification, save);
   };
 
-  const handlePhotoChange = (dataUrl: string) => {
+  const handlePhotoChange = (
+    dataUrl: string,
+    fileName: string | null = null
+  ) => {
     setPhotoDataUrl(dataUrl);
-    void savePhotoLocally(dataUrl, saveToIndexedDb);
+    setPhotoFileName(dataUrl ? fileName : null);
+    void savePhotoLocally(dataUrl, saveToIndexedDb, fileName);
   };
 
-  const handleSignatureChange = (dataUrl: string) => {
+  const handleSignatureChange = (
+    dataUrl: string,
+    mode: SignatureInputMode = "draw"
+  ) => {
     setSignatureDataUrl(dataUrl);
-    void saveSignatureLocally(dataUrl, saveToIndexedDb);
+    setSignatureMode(mode);
+    void saveSignatureLocally(dataUrl, saveToIndexedDb, mode);
   };
 
   const handleFaceVerificationChange = (val: LocalFaceVerification | null) => {
@@ -299,8 +367,12 @@ export function MailVetWorkspace() {
     setAiConfig(DEFAULT_AI_CONFIG);
     setResumeText("");
     setResumeFileName(null);
+    setResumeFileSize(undefined);
+    setResumeUpdatedAt(undefined);
     setPhotoDataUrl("");
+    setPhotoFileName(null);
     setSignatureDataUrl("");
+    setSignatureMode("draw");
     setFaceVerification(null);
     setSubject("");
     setSender("");
@@ -309,7 +381,7 @@ export function MailVetWorkspace() {
     setResultMeta(undefined);
     setHistory([]);
     setIsSampleLoaded(false);
-    setSaveToIndexedDb(false);
+    setSaveToIndexedDb(true);
     setError(null);
     setToast(
       "All local browser data (sessionStorage, localStorage, IndexedDB) wiped."
@@ -337,11 +409,10 @@ export function MailVetWorkspace() {
 
   const handleClearAll = () => {
     setError(null);
-    setResumeFileName(null);
-    setResumeText("");
-    setPhotoDataUrl("");
-    setSignatureDataUrl("");
-    setFaceVerification(null);
+    handleResumeUpdate("", null, undefined);
+    handlePhotoChange("", null);
+    handleSignatureChange("", "draw");
+    handleFaceVerificationChange(null);
     setSubject("");
     setSender("");
     setEmailBody("");
@@ -703,49 +774,37 @@ export function MailVetWorkspace() {
               </nav>
             </div>
 
-            {/* Loaded Resume Summary Mini-Card */}
-            <div className="rounded-xl border border-[#26262B] bg-[#0E0E10] p-4">
-              <div className="flex items-center justify-between gap-2">
-                <span className="inline-flex items-center gap-2 text-sm font-semibold text-[#FAFAFA]">
-                  <FileText className="h-4 w-4 text-[#E5C158]" />
-                  Loaded Resume
-                </span>
-                <span
-                  className={`h-2 w-2 rounded-full ${
-                    resumeQuickStats ? "bg-emerald-400" : "bg-[#6B7280]"
-                  }`}
-                />
-              </div>
-
-              {resumeQuickStats ? (
-                <div className="mt-2.5 space-y-1 text-sm text-[#A1A1AA]">
-                  <p className="truncate font-medium text-[#D4D4D8]">
-                    {resumeFileName || "Pasted Resume Text"}
-                  </p>
-                  <p className="text-xs">
-                    {resumeQuickStats.chars.toLocaleString()} chars
-                    {resumeQuickStats.latestYear
-                      ? ` • Latest: ${resumeQuickStats.latestYear}`
-                      : ""}
-                  </p>
-                </div>
-              ) : (
-                <p className="mt-2.5 text-sm text-[#A1A1AA]">
-                  No resume loaded yet.
-                </p>
-              )}
-
-              <button
-                type="button"
-                onClick={() => setActiveTab("analyst")}
-                className="mt-3.5 w-full rounded-lg border border-[#26262B] bg-[#16161A] py-2 text-sm font-medium text-[#FAFAFA] transition hover:border-[#3F3F46]"
-              >
-                {resumeQuickStats ? "Change Resume" : "Upload / Paste Resume"}
-              </button>
-            </div>
+            {/* My Local Vault Summary Card */}
+            <LocalVaultSummary
+              resumeText={resumeText}
+              resumeFileName={resumeFileName}
+              resumeUpdatedAt={resumeUpdatedAt}
+              onRemoveResume={() => handleResumeUpdate("", null, undefined)}
+              onFocusAnalyst={() => setActiveTab("analyst")}
+              photoDataUrl={photoDataUrl}
+              photoFileName={photoFileName}
+              faceVerification={faceVerification}
+              onRemovePhoto={() => {
+                handlePhotoChange("", null);
+                handleFaceVerificationChange(null);
+              }}
+              signatureDataUrl={signatureDataUrl}
+              signatureMode={signatureMode}
+              onRemoveSignature={() => handleSignatureChange("", "draw")}
+              aiConfig={aiConfig}
+              onOpenKeysGuide={() =>
+                window.dispatchEvent(new Event("mailvet-open-keys-guide"))
+              }
+              historyCount={history.length}
+              onOpenHistory={() => {
+                document
+                  .getElementById("local-history-section")
+                  ?.scrollIntoView({ behavior: "smooth", block: "nearest" });
+              }}
+            />
 
             {/* Recent Local History */}
-            <div>
+            <div id="local-history-section">
               <p className="mb-2.5 flex items-center gap-1.5 px-2 text-xs font-semibold uppercase tracking-widest text-[#A1A1AA]">
                 <Clock className="h-3.5 w-3.5" />
                 Recent Local History
