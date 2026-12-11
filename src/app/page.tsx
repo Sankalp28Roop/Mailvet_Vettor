@@ -1,4 +1,5 @@
 import Image from "next/image";
+import Link from "next/link";
 import { MailVetWorkspace } from "@/components/MailVetWorkspace";
 import { ReplayIntroButton } from "@/components/ReplayIntroButton";
 
@@ -17,20 +18,52 @@ export default function Home() {
 
       <MailVetWorkspace />
 
-      <footer className="border-t border-[#26262B] bg-[#050505]/90 px-6 pt-4 pb-20 text-center text-sm text-[#A1A1AA] lg:py-4">
-        <div className="inline-flex items-center justify-center gap-2">
-          <Image
-            src="/logo.png"
-            alt="MailVet"
-            width={24}
-            height={24}
-            className="h-6 w-6 rounded-md border border-[#E5C158]/25 object-cover"
-          />
-          <span>
-            MailVet &bull; 100% Local-First Executive Email Analyst &amp; Career
-            Advisor
-          </span>
-          <ReplayIntroButton />
+      <footer className="border-t border-[#26262B] bg-[#050505]/90 px-6 pt-5 pb-20 text-sm text-[#A1A1AA] lg:py-5">
+        <div className="mx-auto flex max-w-[1440px] flex-col items-center justify-between gap-4 sm:flex-row">
+          <div className="inline-flex items-center justify-center gap-2.5">
+            <Image
+              src="/logo.png"
+              alt="MailVet"
+              width={24}
+              height={24}
+              className="h-6 w-6 rounded-md border border-[#E5C158]/25 object-cover"
+            />
+            <span>
+              &copy; 2026 MailVet &bull; 100% Local-First Executive Email
+              Analyst &amp; Career Advisor
+            </span>
+            <ReplayIntroButton />
+          </div>
+
+          <nav
+            aria-label="Legal and support"
+            className="flex flex-wrap items-center justify-center gap-4 text-xs sm:text-sm"
+          >
+            <Link
+              href="/privacy"
+              className="transition hover:text-[#E5C158]"
+            >
+              Privacy Policy
+            </Link>
+            <Link
+              href="/terms"
+              className="transition hover:text-[#E5C158]"
+            >
+              Terms &amp; Conditions
+            </Link>
+            <Link
+              href="/refund-policy"
+              className="transition hover:text-[#E5C158]"
+            >
+              Refund Policy
+            </Link>
+            <Link
+              href="/contact"
+              className="transition hover:text-[#E5C158]"
+            >
+              Contact Us
+            </Link>
+          </nav>
         </div>
       </footer>
     </div>

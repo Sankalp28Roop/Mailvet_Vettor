@@ -6,7 +6,8 @@
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
-    "lint": "eslint"
+    "lint": "eslint",
+    "zip:extension": "cd extension && zip -r ../public/mailvet-extension.zip manifest.json popup.html popup.js content.js"
   },
   "dependencies": {
     "@google/genai": "^3.8.0",

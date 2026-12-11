@@ -7,10 +7,12 @@ import {
   CalendarPlus,
   CheckCircle2,
   Compass,
+  Download,
   ExternalLink,
   FileText,
   Loader2,
   MapPin,
+  Puzzle,
   Rocket,
   ShieldCheck,
   Sparkles,
@@ -502,6 +504,62 @@ export function JobsMatchTab({
           </div>
         </>
       )}
+
+      {/* Free Downloadable Chrome Extension Card */}
+      <div className="rounded-2xl border border-[#E5C158]/30 bg-[#0E0E10] p-6 shadow-xl shadow-black/30">
+        <div className="flex flex-wrap items-center justify-between gap-4">
+          <div className="flex items-center gap-3">
+            <div className="flex h-10 w-10 items-center justify-center rounded-xl border border-[#E5C158]/30 bg-[#141417] text-[#E5C158]">
+              <Puzzle className="h-5 w-5" />
+            </div>
+            <div>
+              <h3 className="text-base sm:text-lg font-semibold text-[#FAFAFA]">
+                Install MailVet Auto-Fill Extension (Free Beta)
+              </h3>
+              <p className="text-sm text-[#A1A1AA]">
+                Auto-fill ATS forms in your logged-in browser — no Chrome Web
+                Store account needed.
+              </p>
+            </div>
+          </div>
+
+          <a
+            href="/mailvet-extension.zip"
+            download="mailvet-extension.zip"
+            className="btn-gold-shimmer inline-flex items-center gap-2 rounded-xl bg-gradient-to-r from-[#F3D77A] via-[#D4AF37] to-[#B08420] px-4 py-2.5 text-xs sm:text-sm font-semibold text-[#09090B] shadow-[0_0_20px_rgba(212,175,55,0.22)] transition hover:brightness-105"
+          >
+            <Download className="h-4 w-4" />
+            Download Extension (.zip)
+          </a>
+        </div>
+
+        <ol className="mt-4 grid grid-cols-1 gap-3 text-xs sm:grid-cols-3 sm:text-sm">
+          <li className="rounded-xl border border-[#26262B] bg-[#141417] p-3.5 text-[#D4D4D8]">
+            <span className="font-semibold text-[#E5C158]">1. Unzip:</span>{" "}
+            Extract{" "}
+            <code className="font-mono text-[#FAFAFA]">
+              mailvet-extension.zip
+            </code>{" "}
+            on your laptop.
+          </li>
+          <li className="rounded-xl border border-[#26262B] bg-[#141417] p-3.5 text-[#D4D4D8]">
+            <span className="font-semibold text-[#E5C158]">
+              2. Developer Mode:
+            </span>{" "}
+            Open{" "}
+            <code className="font-mono text-[#FAFAFA]">
+              chrome://extensions
+            </code>{" "}
+            in Chrome/Brave/Edge and turn ON <strong>Developer mode</strong>.
+          </li>
+          <li className="rounded-xl border border-[#26262B] bg-[#141417] p-3.5 text-[#D4D4D8]">
+            <span className="font-semibold text-[#E5C158]">
+              3. Load Unpacked:
+            </span>{" "}
+            Click <strong>Load unpacked</strong> and select the unzipped folder.
+          </li>
+        </ol>
+      </div>
     </div>
   );
 }
