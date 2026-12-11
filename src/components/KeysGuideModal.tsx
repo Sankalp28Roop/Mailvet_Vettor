@@ -102,10 +102,11 @@ export function KeysGuideModal() {
           syncFromVault();
           setIsOpen(true);
         }}
-        className="fixed bottom-5 left-5 z-40 inline-flex items-center gap-2.5 rounded-full border border-[#E5C158]/40 bg-[#0E0E10]/95 px-4 py-2.5 text-sm font-semibold text-[#FAFAFA] shadow-lg shadow-black/60 backdrop-blur-md transition hover:border-[#E5C158]"
+        className="fixed bottom-3.5 left-3.5 z-40 inline-flex items-center gap-2 rounded-full border border-[#E5C158]/40 bg-[#0E0E10]/95 px-3 py-2 text-xs font-semibold text-[#FAFAFA] shadow-lg shadow-black/60 backdrop-blur-md transition hover:border-[#E5C158] sm:bottom-5 sm:left-5 sm:gap-2.5 sm:px-4 sm:py-2.5 sm:text-sm"
       >
         <span aria-hidden="true">🔑</span>
-        <span>Keys &amp; Setup Guide</span>
+        <span className="sm:hidden">Keys Guide</span>
+        <span className="hidden sm:inline">Keys &amp; Setup Guide</span>
         <span
           className={`h-2.5 w-2.5 rounded-full ${
             isGeminiConfigured
@@ -128,9 +129,9 @@ export function KeysGuideModal() {
           aria-modal="true"
           aria-labelledby="keys-guide-title"
         >
-          <div className="flex max-h-[92vh] w-full max-w-4xl flex-col overflow-hidden rounded-2xl border border-[#26262B] bg-[#0E0E10] shadow-2xl shadow-black/80">
+          <div className="flex max-h-[90dvh] w-full max-w-4xl flex-col overflow-hidden rounded-2xl border border-[#26262B] bg-[#0E0E10] shadow-2xl shadow-black/80">
             {/* Modal Header */}
-            <div className="flex items-start justify-between gap-4 border-b border-[#26262B] px-7 py-5 sm:px-8">
+            <div className="flex items-start justify-between gap-3 border-b border-[#26262B] px-4 py-4 sm:gap-4 sm:px-8 sm:py-5">
               <div className="flex items-center gap-3.5">
                 <div className="flex h-11 w-11 items-center justify-center rounded-xl border border-[#26262B] bg-[#141417] text-[#E5C158]">
                   <KeyRound className="h-5 w-5" />

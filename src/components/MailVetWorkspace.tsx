@@ -19,6 +19,7 @@ import {
   ShieldCheck,
   Sparkles,
   Trash2,
+  X,
 } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ByokModal } from "@/components/ByokModal";
@@ -78,6 +79,7 @@ type WorkspaceTab = "analyst" | "jobs" | "receipts" | "pricing";
 export function MailVetWorkspace() {
   const [activeTab, setActiveTab] = useState<WorkspaceTab>("analyst");
   const [rightRailOpen, setRightRailOpen] = useState(true);
+  const [mobileVaultOpen, setMobileVaultOpen] = useState(false);
 
   const [resumeMode, setResumeMode] = useState<"file" | "text">("file");
   const [resumeFileName, setResumeFileName] = useState<string | null>(null);
@@ -861,8 +863,16 @@ export function MailVetWorkspace() {
         {/* Zone 2: Center Main Workspace */}
         <main className="min-w-0 flex-1 px-4 py-6 sm:px-6 lg:px-8">
           <div className="mx-auto w-full max-w-[1440px]">
-            {/* Compact Mobile Tab Bar */}
-            <div className="mb-5 flex gap-2 overflow-x-auto pb-1 lg:hidden">
+            {/* Compact Mobile & iPad Tab Bar + Vault Drawer Trigger */}
+            <div className="mb-5 flex items-center gap-2 overflow-x-auto pb-1 lg:hidden">
+              <button
+                type="button"
+                onClick={() => setMobileVaultOpen(true)}
+                className="inline-flex shrink-0 items-center gap-1.5 rounded-xl border border-[#E5C158]/45 bg-[#141417] px-3 py-2 text-xs font-semibold text-[#E5C158] transition hover:border-[#E5C158]"
+              >
+                <ShieldCheck className="h-3.5 w-3.5" />
+                My Vault
+              </button>
               {navItems.map((item) => {
                 const Icon = item.icon;
                 const active = activeTab === item.id;
@@ -895,7 +905,7 @@ export function MailVetWorkspace() {
             )}
 
             {/* Compact Executive Hero + Workspace Toolbar */}
-            <section className="relative mb-6 overflow-hidden rounded-2xl border border-[#26262B] bg-[#0E0E10] px-6 py-5 shadow-xl shadow-black/40">
+            <section className="relative mb-6 overflow-hidden rounded-2xl border border-[#26262B] bg-[#0E0E10] px-4 py-4 shadow-xl shadow-black/40 sm:px-6 sm:py-5">
               <span
                 aria-hidden="true"
                 className="gold-sparkle pointer-events-none absolute right-16 top-4 h-1.5 w-1.5 rounded-full bg-[#F3D77A]"
@@ -938,6 +948,16 @@ export function MailVetWorkspace() {
 
                   <button
                     type="button"
+                    onClick={() => setMobileVaultOpen(true)}
+                    className="inline-flex items-center gap-1.5 rounded-xl border border-[#E5C158]/40 bg-[#16161A] px-3.5 py-2.5 text-sm font-medium text-[#E5C158] transition hover:border-[#E5C158] xl:hidden"
+                  >
+                    <ShieldCheck className="h-4 w-4" />
+                    <span className="hidden sm:inline">Vault &amp; Deadlines</span>
+                    <span className="sm:hidden">Vault</span>
+                  </button>
+
+                  <button
+                    type="button"
                     onClick={() => setRightRailOpen((prev) => !prev)}
                     title={
                       rightRailOpen
@@ -959,7 +979,7 @@ export function MailVetWorkspace() {
             {/* Tab 1: Executive Email Analyst */}
             {activeTab === "analyst" && (
               <>
-                <div className="grid grid-cols-1 gap-6 xl:grid-cols-2">
+                <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
                   <ResumePanel
                     mode={resumeMode}
                     onModeChange={(nextMode) => {
@@ -1216,6 +1236,175 @@ export function MailVetWorkspace() {
           </aside>
         )}
       </div>
+
+      {/* Mobile & iPad Slide-Over Vault + Deadlines Drawer */}
+      {mobileVaultOpen && (
+        <div
+          className="fixed inset-0 z-50 flex justify-end bg-black/75 backdrop-blur-sm xl:hidden"
+          role="dialog"
+          aria-modal="true"
+          aria-label="Local Vault and Deadlines"
+        >
+          <div className="flex h-full w-full max-w-md flex-col overflow-y-auto border-l border-[#26262B] bg-[#08080A] p-5 shadow-2xl">
+            <div className="mb-4 flex items-center justify-between border-b border-[#26262B] pb-3.5">
+              <div className="flex items-center gap-2">
+                <ShieldCheck className="h-5 w-5 text-[#E5C158]" />
+                <h2 className="text-base font-semibold text-[#FAFAFA]">
+                  Local Vault &amp; Deadlines
+                </h2>
+              </div>
+              <button
+                type="button"
+                onClick={() => setMobileVaultOpen(false)}
+                aria-label="Close vault drawer"
+                className="rounded-lg border border-[#26262B] bg-[#141417] p-1.5 text-[#A1A1AA] hover:text-[#FAFAFA]"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+
+            <div className="space-y-5">
+              <LocalVaultSummary
+                resumeText={resumeText}
+                resumeFileName={resumeFileName}
+                resumeUpdatedAt={resumeUpdatedAt}
+                onRemoveResume={() => handleResumeUpdate("", null, undefined)}
+                onFocusAnalyst={() => {
+                  setActiveTab("analyst");
+                  setMobileVaultOpen(false);
+                }}
+                photoDataUrl={photoDataUrl}
+                photoFileName={photoFileName}
+                faceVerification={faceVerification}
+                onRemovePhoto={() => {
+                  handlePhotoChange("", null);
+                  handleFaceVerificationChange(null);
+                }}
+                signatureDataUrl={signatureDataUrl}
+                signatureMode={signatureMode}
+                onRemoveSignature={() => handleSignatureChange("", "draw")}
+                aiConfig={aiConfig}
+                onOpenKeysGuide={() => {
+                  setMobileVaultOpen(false);
+                  window.dispatchEvent(new Event("mailvet-open-keys-guide"));
+                }}
+                historyCount={history.length}
+                onOpenHistory={() => {
+                  document
+                    .getElementById("mobile-history-section")
+                    ?.scrollIntoView({ behavior: "smooth", block: "nearest" });
+                }}
+              />
+
+              {/* Extracted Deadlines */}
+              <div className="rounded-2xl border border-[#26262B] bg-[#0E0E10] p-4">
+                <div className="flex items-center gap-2 text-sm font-semibold text-[#FAFAFA]">
+                  <CalendarPlus className="h-4 w-4 text-[#E5C158]" />
+                  Extracted Deadlines
+                </div>
+                {trackedDeadlines.length > 0 ? (
+                  <div className="mt-3 space-y-2.5">
+                    {trackedDeadlines.map((dl) => (
+                      <div
+                        key={dl.id}
+                        className="rounded-xl border border-[#26262B] bg-[#141417] p-3"
+                      >
+                        <p className="line-clamp-2 text-xs font-medium text-[#FAFAFA]">
+                          {dl.title}
+                        </p>
+                        <p className="mt-1 font-mono text-xs text-[#E5C158]">
+                          {dl.dateIso}
+                        </p>
+                        <button
+                          type="button"
+                          onClick={() =>
+                            downloadIcsFile({
+                              title: dl.title,
+                              dateIso: dl.dateIso,
+                              description: dl.description,
+                            })
+                          }
+                          className="mt-2 inline-flex w-full items-center justify-center gap-1.5 rounded-lg border border-[#26262B] bg-[#16161A] py-1.5 text-xs font-medium text-[#FAFAFA]"
+                        >
+                          <CalendarPlus className="h-3.5 w-3.5 text-[#E5C158]" />
+                          Add to Calendar (.ics)
+                        </button>
+                      </div>
+                    ))}
+                  </div>
+                ) : (
+                  <p className="mt-2 text-xs text-[#A1A1AA]">
+                    Deadlines detected from your analyses appear here.
+                  </p>
+                )}
+              </div>
+
+              {/* Recent History */}
+              <div id="mobile-history-section">
+                <p className="mb-2 flex items-center gap-1.5 text-xs font-semibold uppercase tracking-widest text-[#A1A1AA]">
+                  <Clock className="h-3.5 w-3.5" />
+                  Recent Local History
+                </p>
+                {history.length > 0 ? (
+                  <div className="space-y-2">
+                    {history.slice(0, 5).map((item) => (
+                      <button
+                        key={item.id}
+                        type="button"
+                        onClick={() => {
+                          setResult(item.result);
+                          setResultMeta({
+                            subject: item.subject,
+                            sender: item.sender,
+                          });
+                          setActiveTab("analyst");
+                          setMobileVaultOpen(false);
+                          setTimeout(() => {
+                            resultsRef.current?.scrollIntoView({
+                              behavior: "smooth",
+                              block: "start",
+                            });
+                          }, 80);
+                        }}
+                        className="w-full rounded-xl border border-[#26262B] bg-[#0E0E10] px-3.5 py-2.5 text-left"
+                      >
+                        <p className="truncate text-sm font-medium text-[#FAFAFA]">
+                          {item.subject || "Analyzed Message"}
+                        </p>
+                        <div className="mt-1 flex items-center justify-between text-xs text-[#A1A1AA]">
+                          <span>
+                            {item.result.eligibility_assessment.eligibility_status}
+                          </span>
+                          <span className="font-medium text-[#E5C158]">
+                            {item.result.application_recommendation.verdict}
+                          </span>
+                        </div>
+                      </button>
+                    ))}
+                  </div>
+                ) : (
+                  <p className="text-xs text-[#A1A1AA]">
+                    Analyzed emails appear here locally.
+                  </p>
+                )}
+              </div>
+
+              {/* Wipe Local Data */}
+              <button
+                type="button"
+                onClick={() => {
+                  void handleWipeAllData();
+                  setMobileVaultOpen(false);
+                }}
+                className="inline-flex w-full items-center justify-center gap-2 rounded-xl border border-[#26262B] bg-[#16161A] py-2.5 text-sm font-medium text-[#D4D4D8] transition hover:border-rose-500/40 hover:text-rose-300"
+              >
+                <Trash2 className="h-4 w-4" />
+                Wipe All Local Data
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </>
   );
 }

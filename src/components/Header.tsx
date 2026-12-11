@@ -42,10 +42,10 @@ export function Header({
 
   return (
     <header className="sticky top-0 z-30 w-full border-b border-[#26262B] bg-[#050505]/90 backdrop-blur-md">
-      <div className="flex w-full items-center justify-between gap-4 px-4 py-3 sm:px-6">
+      <div className="flex w-full items-center justify-between gap-2 px-3 py-2.5 sm:gap-4 sm:px-6 sm:py-3">
         {/* Far Left: Logo + Wordmark */}
-        <div className="flex shrink-0 items-center gap-3">
-          <div className="btn-gold-shimmer relative h-10 w-10 overflow-hidden rounded-xl border border-[#E5C158]/30 bg-[#050505] shadow-[0_0_16px_rgba(229,193,88,0.18)] transition hover:border-[#E5C158]/60">
+        <div className="flex min-w-0 shrink-0 items-center gap-2.5 sm:gap-3">
+          <div className="btn-gold-shimmer relative h-9 w-9 shrink-0 overflow-hidden rounded-xl border border-[#E5C158]/30 bg-[#050505] shadow-[0_0_16px_rgba(229,193,88,0.18)] transition hover:border-[#E5C158]/60 sm:h-10 sm:w-10">
             <Image
               src="/logo.png"
               alt="MailVet Logo"
@@ -57,34 +57,38 @@ export function Header({
           </div>
           <div>
             <div className="flex items-center gap-2">
-              <span className="text-xl font-bold tracking-tight text-[#FAFAFA]">
+              <span className="text-lg font-bold tracking-tight text-[#FAFAFA] sm:text-xl">
                 MailVet
               </span>
               <span className="hidden rounded-md border border-[#E5C158]/30 bg-[#141417] px-2.5 py-0.5 text-xs font-semibold uppercase tracking-wider text-[#E5C158] sm:inline-block">
                 100% Local-First
               </span>
             </div>
-            <p className="hidden text-xs sm:text-[13px] text-[#A1A1AA] md:block">
+            <p className="hidden text-xs sm:text-[13px] text-[#A1A1AA] lg:block">
               Zero-Server AI Career Copilot &amp; Executive Analyst
             </p>
           </div>
         </div>
 
         {/* Far Right: Single-Row Controls */}
-        <div className="flex flex-wrap items-center justify-end gap-2 lg:flex-nowrap">
+        <div className="flex items-center justify-end gap-1.5 sm:gap-2">
           {/* Interactive Verifiable Privacy Pill */}
-          <div className="relative hidden md:block">
+          <div className="relative">
             <button
               type="button"
               onClick={() => setShowPrivacyPopover((prev) => !prev)}
-              className="inline-flex items-center gap-2 whitespace-nowrap rounded-full border border-[#26262B] bg-[#141417] px-3.5 py-2 text-xs sm:text-sm font-medium text-[#D4D4D8] transition hover:border-[#E5C158]/45"
+              aria-label="Verify Your Privacy"
+              className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-full border border-[#26262B] bg-[#141417] px-2.5 py-1.5 text-xs font-medium text-[#D4D4D8] transition hover:border-[#E5C158]/45 sm:px-3.5 sm:py-2 sm:text-sm"
             >
               <ShieldCheck className="h-4 w-4 shrink-0 text-[#E5C158]" />
-              <span>100% Local in Your Browser — Zero Server Uploads</span>
+              <span className="hidden xl:inline">
+                100% Local in Your Browser — Zero Server Uploads
+              </span>
+              <span className="hidden md:inline xl:hidden">100% Local</span>
             </button>
 
             {showPrivacyPopover && (
-              <div className="absolute right-0 top-full z-50 mt-2 w-80 rounded-2xl border border-[#E5C158]/40 bg-[#0E0E10] p-4 shadow-2xl shadow-black/80 sm:w-96">
+              <div className="fixed left-3 right-3 top-14 z-50 rounded-2xl border border-[#E5C158]/40 bg-[#0E0E10] p-4 shadow-2xl shadow-black/80 sm:absolute sm:left-auto sm:right-0 sm:top-full sm:mt-2 sm:w-96">
                 <div className="flex items-start justify-between gap-2">
                   <div className="flex items-center gap-2">
                     <ShieldCheck className="h-4 w-4 text-[#E5C158]" />
@@ -130,16 +134,21 @@ export function Header({
           </span>
 
           {/* Use Your Own API Key */}
-          <div className="inline-flex items-center gap-1.5">
+          <div className="inline-flex items-center gap-1">
             <button
               type="button"
               onClick={onOpenByok}
-              className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-xl border border-[#26262B] bg-[#16161A] px-4 py-2 text-sm font-semibold text-[#FAFAFA] transition hover:border-[#3F3F46]"
+              className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-xl border border-[#26262B] bg-[#16161A] px-2.5 py-1.5 text-xs font-semibold text-[#FAFAFA] transition hover:border-[#3F3F46] sm:px-4 sm:py-2 sm:text-sm"
             >
-              <KeyRound className="h-4 w-4 text-[#E5C158]" />
-              {hasCustomKey || provider === "ollama"
-                ? "AI Settings"
-                : "Use Your Own API Key"}
+              <KeyRound className="h-3.5 w-3.5 text-[#E5C158] sm:h-4 sm:w-4" />
+              <span className="sm:hidden">
+                {hasCustomKey || provider === "ollama" ? "AI" : "API Key"}
+              </span>
+              <span className="hidden sm:inline">
+                {hasCustomKey || provider === "ollama"
+                  ? "AI Settings"
+                  : "Use Your Own API Key"}
+              </span>
             </button>
 
             {hasCustomKey && (
@@ -147,10 +156,10 @@ export function Header({
                 type="button"
                 onClick={onClearKey}
                 title="Clear your API key from browser storage"
-                className="inline-flex items-center gap-1 whitespace-nowrap rounded-xl border border-rose-500/30 bg-rose-950/30 px-3 py-2 text-xs sm:text-sm font-semibold text-rose-300 transition hover:bg-rose-950/50"
+                className="inline-flex items-center gap-1 whitespace-nowrap rounded-xl border border-rose-500/30 bg-rose-950/30 px-2.5 py-1.5 text-xs font-semibold text-rose-300 transition hover:bg-rose-950/50 sm:px-3 sm:py-2 sm:text-sm"
               >
                 <X className="h-3.5 w-3.5" />
-                Clear
+                <span className="hidden sm:inline">Clear</span>
               </button>
             )}
           </div>
@@ -159,7 +168,7 @@ export function Header({
           <button
             type="button"
             onClick={onOpenPricing}
-            className={`relative inline-flex items-center gap-1.5 whitespace-nowrap rounded-xl px-4 py-2 text-sm font-semibold transition ${
+            className={`relative inline-flex items-center gap-1.5 whitespace-nowrap rounded-xl px-3 py-1.5 text-xs font-semibold transition sm:px-4 sm:py-2 sm:text-sm ${
               plan === "free"
                 ? "btn-gold-shimmer bg-gradient-to-r from-[#F3D77A] via-[#D4AF37] to-[#B08420] text-[#09090B] shadow-[0_0_16px_rgba(212,175,55,0.22)]"
                 : "border border-[#E5C158]/45 bg-[#18181B] text-[#E5C158]"

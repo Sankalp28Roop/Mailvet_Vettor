@@ -58,7 +58,7 @@ export function ByokModal({
       aria-modal="true"
       aria-labelledby="byok-modal-title"
     >
-      <div className="w-full max-w-2xl rounded-2xl border border-[#26262B] bg-[#0E0E10] p-7 shadow-2xl shadow-black/70 sm:p-8">
+      <div className="max-h-[90dvh] w-full max-w-2xl overflow-y-auto rounded-2xl border border-[#26262B] bg-[#0E0E10] p-5 shadow-2xl shadow-black/70 sm:p-8">
         <div className="flex items-start justify-between gap-3">
           <div className="flex items-center gap-3">
             <div className="flex h-11 w-11 items-center justify-center rounded-xl border border-[#26262B] bg-[#141417] text-[#E5C158]">

@@ -20,7 +20,7 @@ export function PricingModal({
       role="dialog"
       aria-modal="true"
     >
-      <div className="my-8 w-full max-w-6xl rounded-2xl border border-[#26262B] bg-[#0E0E10] p-7 shadow-2xl shadow-black/70 sm:p-9">
+      <div className="my-auto max-h-[90dvh] w-full max-w-6xl overflow-y-auto rounded-2xl border border-[#26262B] bg-[#0E0E10] p-5 shadow-2xl shadow-black/70 sm:p-9">
         <div className="mb-6 flex items-start justify-between gap-3">
           <div className="flex items-center gap-3">
             <div className="flex h-11 w-11 items-center justify-center rounded-xl border border-[#26262B] bg-[#141417] text-[#E5C158]">
