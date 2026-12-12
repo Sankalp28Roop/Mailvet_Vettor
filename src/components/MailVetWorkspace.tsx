@@ -1296,6 +1296,46 @@ export function MailVetWorkspace() {
                 }}
               />
 
+              {/* Live Grounding & Engine Card */}
+              <div className="rounded-2xl border border-[#26262B] bg-[#0E0E10] p-4">
+                <div className="flex items-center justify-between">
+                  <span className="inline-flex items-center gap-2 text-sm font-semibold text-[#FAFAFA]">
+                    <ShieldCheck className="h-4 w-4 text-[#E5C158]" />
+                    Live Grounding
+                  </span>
+                  <span className="rounded-full border border-[#26262B] bg-[#141417] px-2.5 py-0.5 text-xs font-medium text-[#E5C158]">
+                    Active
+                  </span>
+                </div>
+                <dl className="mt-3 space-y-2 text-xs sm:text-sm">
+                  <div className="flex items-center justify-between">
+                    <dt className="text-[#A1A1AA]">Execution</dt>
+                    <dd className="font-medium text-[#FAFAFA]">{engineLabel}</dd>
+                  </div>
+                  <div className="flex items-center justify-between">
+                    <dt className="text-[#A1A1AA]">Scam Shield</dt>
+                    <dd className="font-medium text-emerald-300">
+                      {result ? `${result.scam_risk} Risk` : "Armed"}
+                    </dd>
+                  </div>
+                  <div className="flex items-center justify-between">
+                    <dt className="text-[#A1A1AA]">Server PII</dt>
+                    <dd className="font-medium text-[#FAFAFA]">0 Bytes Sent</dd>
+                  </div>
+                </dl>
+                <button
+                  type="button"
+                  onClick={() => {
+                    void handleWipeAllData();
+                    setMobileVaultOpen(false);
+                  }}
+                  className="mt-3.5 inline-flex w-full items-center justify-center gap-2 rounded-xl border border-[#26262B] bg-[#16161A] py-2 text-xs sm:text-sm font-medium text-[#D4D4D8] transition hover:border-rose-500/40 hover:text-rose-300"
+                >
+                  <Trash2 className="h-3.5 w-3.5" />
+                  Wipe Local Data
+                </button>
+              </div>
+
               {/* Extracted Deadlines */}
               <div className="rounded-2xl border border-[#26262B] bg-[#0E0E10] p-4">
                 <div className="flex items-center gap-2 text-sm font-semibold text-[#FAFAFA]">
@@ -1337,6 +1377,29 @@ export function MailVetWorkspace() {
                     Deadlines detected from your analyses appear here.
                   </p>
                 )}
+              </div>
+
+              {/* Gap-Year & Roadmap Quick Card */}
+              <div className="rounded-2xl border border-[#E5C158]/35 bg-[#0E0E10] p-4">
+                <div className="flex items-center gap-2 text-sm font-semibold text-[#FAFAFA]">
+                  <Compass className="h-4 w-4 text-[#E5C158]" />
+                  Gap-Year &amp; Roadmap
+                </div>
+                <p className="mt-2 text-xs sm:text-sm leading-relaxed text-[#A1A1AA]">
+                  {resumeQuickStats?.likelyGap
+                    ? `Detected graduation ${resumeQuickStats.latestYear} with no active role. Prioritize skill-first roles and ship verifiable proof-of-work.`
+                    : "Turn missing JD requirements into a structured learning & project roadmap."}
+                </p>
+                <a
+                  href="https://ai-roadmapper.vercel.app"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="mt-3 inline-flex w-full items-center justify-center gap-2 rounded-xl border border-[#E5C158]/50 bg-[#18181B] px-3 py-2 text-xs sm:text-sm font-semibold text-[#E5C158] transition hover:border-[#E5C158]"
+                >
+                  <Rocket className="h-4 w-4" />
+                  Open ai-roadmapper
+                  <ExternalLink className="h-3.5 w-3.5" />
+                </a>
               </div>
 
               {/* Recent History */}
