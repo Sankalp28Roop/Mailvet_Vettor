@@ -2,6 +2,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { MailVetWorkspace } from "@/components/MailVetWorkspace";
 import { ReplayIntroButton } from "@/components/ReplayIntroButton";
+import { RulesRegulationsButton } from "@/components/RulesRegulationsButton";
 
 export default function Home() {
   return (
@@ -39,6 +40,7 @@ export default function Home() {
             aria-label="Legal and support"
             className="flex flex-wrap items-center justify-center gap-4 text-xs sm:text-sm"
           >
+            <RulesRegulationsButton />
             <Link
               href="/privacy"
               className="transition hover:text-[#E5C158]"

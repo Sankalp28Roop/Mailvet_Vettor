@@ -2,6 +2,7 @@ import { ArrowLeft } from "lucide-react";
 import Image from "next/image";
 import Link from "next/link";
 import type { ReactNode } from "react";
+import { RulesRegulationsButton } from "@/components/RulesRegulationsButton";
 
 interface LegalPageShellProps {
   title: string;
@@ -72,6 +73,7 @@ export function LegalPageShell({
         <div className="mx-auto flex max-w-4xl flex-col items-center justify-between gap-3 sm:flex-row">
           <span>&copy; 2026 MailVet. All rights reserved.</span>
           <nav className="flex flex-wrap items-center justify-center gap-4 text-xs sm:text-sm">
+            <RulesRegulationsButton />
             <Link href="/privacy" className="hover:text-[#E5C158]">
               Privacy Policy
             </Link>
