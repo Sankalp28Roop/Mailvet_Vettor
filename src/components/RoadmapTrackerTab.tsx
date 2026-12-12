@@ -49,6 +49,17 @@ interface RoadmapTrackerTabProps {
   onRequireAiKey: (reason: string) => void;
 }
 
+const MIN_STUDY_SECONDS = 120; // 2 minutes required before completion/progress
+const STUDY_TIMERS_KEY = "mailvet_study_timers_v1";
+const EXTERNAL_STUDY_KEY = "mailvet_external_study_v1";
+
+function formatMmSs(totalSeconds: number): string {
+  const clamped = Math.max(0, Math.floor(totalSeconds));
+  const mins = Math.floor(clamped / 60);
+  const secs = clamped % 60;
+  return `${mins}:${secs.toString().padStart(2, "0")}`;
+}
+
 const STATUS_META: Record<
   TopicStatus,
   { label: string; badgeClass: string }
@@ -88,6 +99,9 @@ export function RoadmapTrackerTab({
   const [expandedTopicId, setExpandedTopicId] = useState<string | null>(null);
   const [loadingLessonId, setLoadingLessonId] = useState<string | null>(null);
   const [lessonError, setLessonError] = useState<string | null>(null);
+  const [studySecondsByTopic, setStudySecondsByTopic] = useState<
+    Record<string, number>
+  >({});
 
   const [subjectInput, setSubjectInput] = useState(suggestedRole);
   const [skillsInput, setSkillsInput] = useState(suggestedSkills.join(", "));
@@ -281,39 +295,162 @@ export function RoadmapTrackerTab({
     }
   };
 
-  const handleTopicStatusChange = async (
-    roadmapId: string,
-    topicId: string,
-    nextStatus: TopicStatus
-  ) => {
-    const now = new Date().toISOString();
-    const updatedList = roadmaps.map((rm) => {
-      if (rm.id !== roadmapId) return rm;
-      return {
-        ...rm,
-        updatedAt: now,
-        topics: rm.topics.map((t) =>
-          t.id === topicId ? { ...t, status: nextStatus, updatedAt: now } : t
-        ),
-      };
-    });
-
-    setRoadmaps(updatedList);
-    await saveRoadmapsLocally(updatedList);
-
-    if (student) {
-      try {
-        await fetch("/api/roadmap/progress", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ roadmapId, topicId, status: nextStatus }),
-        });
-        flashNotice("Progress saved to your account.");
-      } catch {
-        // Already saved locally in IndexedDB
+  const handleTopicStatusChange = useCallback(
+    async (
+      roadmapId: string,
+      topicId: string,
+      nextStatus: TopicStatus,
+      bypassTimerCheck = false
+    ) => {
+      if (nextStatus === "completed" && !bypassTimerCheck) {
+        const elapsed = studySecondsByTopic[topicId] ?? 0;
+        if (elapsed < MIN_STUDY_SECONDS) {
+          const remaining = formatMmSs(MIN_STUDY_SECONDS - elapsed);
+          flashNotice(
+            `Spend at least 2:00 studying this topic (or on its external link) before completing (${remaining} left).`
+          );
+          return;
+        }
       }
-    }
-  };
+
+      const now = new Date().toISOString();
+      setRoadmaps((prev) => {
+        const updatedList = prev.map((rm) => {
+          if (rm.id !== roadmapId) return rm;
+          return {
+            ...rm,
+            updatedAt: now,
+            topics: rm.topics.map((t) =>
+              t.id === topicId ? { ...t, status: nextStatus, updatedAt: now } : t
+            ),
+          };
+        });
+        void saveRoadmapsLocally(updatedList);
+        return updatedList;
+      });
+
+      if (student) {
+        try {
+          await fetch("/api/roadmap/progress", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ roadmapId, topicId, status: nextStatus }),
+          });
+          flashNotice("Progress saved to your account.");
+        } catch {
+          // Already saved locally in IndexedDB
+        }
+      }
+    },
+    [student, studySecondsByTopic]
+  );
+
+  // Load persisted per-topic study timers on mount
+  useEffect(() => {
+    let active = true;
+    Promise.resolve().then(() => {
+      if (!active) return;
+      try {
+        const raw = localStorage.getItem(STUDY_TIMERS_KEY);
+        if (raw) {
+          setStudySecondsByTopic(JSON.parse(raw) as Record<string, number>);
+        }
+      } catch {
+        // Ignore storage errors
+      }
+    });
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  // Track active study time while a topic explanation is open
+  useEffect(() => {
+    if (!expandedTopicId || !selectedId) return;
+    const timer = window.setInterval(() => {
+      if (document.visibilityState !== "visible") return;
+      setStudySecondsByTopic((prev) => {
+        const nextVal = (prev[expandedTopicId] ?? 0) + 1;
+        const next = { ...prev, [expandedTopicId]: nextVal };
+        try {
+          localStorage.setItem(STUDY_TIMERS_KEY, JSON.stringify(next));
+        } catch {
+          // Ignore storage errors
+        }
+        if (nextVal === MIN_STUDY_SECONDS) {
+          void handleTopicStatusChange(
+            selectedId,
+            expandedTopicId,
+            "completed",
+            true
+          );
+          flashNotice("2:00 study time reached — topic marked Completed!");
+        }
+        return next;
+      });
+    }, 1000);
+
+    return () => window.clearInterval(timer);
+  }, [expandedTopicId, selectedId, handleTopicStatusChange]);
+
+  // Track time spent on external website when returning to MailVet
+  useEffect(() => {
+    const syncExternalStudyTime = () => {
+      if (document.visibilityState === "hidden") return;
+      try {
+        const raw = localStorage.getItem(EXTERNAL_STUDY_KEY);
+        if (!raw) return;
+        const parsed = JSON.parse(raw) as {
+          roadmapId: string;
+          topicId: string;
+          openedAt: number;
+        };
+        localStorage.removeItem(EXTERNAL_STUDY_KEY);
+        const elapsedSec = Math.max(
+          0,
+          Math.floor((Date.now() - parsed.openedAt) / 1000)
+        );
+        if (elapsedSec <= 0) return;
+
+        setStudySecondsByTopic((prev) => {
+          const nextVal = (prev[parsed.topicId] ?? 0) + elapsedSec;
+          const next = { ...prev, [parsed.topicId]: nextVal };
+          try {
+            localStorage.setItem(STUDY_TIMERS_KEY, JSON.stringify(next));
+          } catch {
+            // Ignore storage errors
+          }
+          if (nextVal >= MIN_STUDY_SECONDS) {
+            void handleTopicStatusChange(
+              parsed.roadmapId,
+              parsed.topicId,
+              "completed",
+              true
+            );
+            flashNotice(
+              `Spent ${formatMmSs(nextVal)} studying — topic marked Completed!`
+            );
+          } else {
+            flashNotice(
+              `Logged ${formatMmSs(elapsedSec)} on external guide (${formatMmSs(
+                MIN_STUDY_SECONDS - nextVal
+              )} left for completion).`
+            );
+          }
+          return next;
+        });
+      } catch {
+        // Ignore storage errors
+      }
+    };
+
+    document.addEventListener("visibilitychange", syncExternalStudyTime);
+    window.addEventListener("focus", syncExternalStudyTime);
+    return () => {
+      document.removeEventListener("visibilitychange", syncExternalStudyTime);
+      window.removeEventListener("focus", syncExternalStudyTime);
+    };
+  }, [handleTopicStatusChange]);
 
   const handleDeleteRoadmap = async (roadmapId: string) => {
     const filtered = roadmaps.filter((r) => r.id !== roadmapId);
@@ -341,9 +478,6 @@ export function RoadmapTrackerTab({
     }
 
     setExpandedTopicId(topic.id);
-    if (topic.status === "not_started") {
-      void handleTopicStatusChange(roadmap.id, topic.id, "in_progress");
-    }
     if (topic.lesson && !forceRegenerate) {
       return;
     }
@@ -373,7 +507,6 @@ export function RoadmapTrackerTab({
               ? {
                   ...t,
                   lesson,
-                  status: t.status === "not_started" ? "in_progress" : t.status,
                   updatedAt: now,
                 }
               : t
@@ -420,8 +553,6 @@ export function RoadmapTrackerTab({
   const totalTopics = activeRoadmap?.topics.length ?? 0;
   const completedPct =
     totalTopics > 0 ? Math.round((completedCount / totalTopics) * 100) : 0;
-  const inProgressPct =
-    totalTopics > 0 ? Math.round((inProgressCount / totalTopics) * 100) : 0;
 
   return (
     <div className="space-y-6">
@@ -695,11 +826,6 @@ export function RoadmapTrackerTab({
               style={{ width: `${completedPct}%` }}
               title={`${completedCount} completed`}
             />
-            <div
-              className="h-full bg-[#E5C158] transition-all duration-300"
-              style={{ width: `${inProgressPct}%` }}
-              title={`${inProgressCount} in progress`}
-            />
           </div>
 
           {/* Topic Checklist */}
@@ -805,6 +931,14 @@ export function RoadmapTrackerTab({
                         )}
                       </button>
                       <span>Status: {meta.label}</span>
+                      {(studySecondsByTopic[topic.id] ?? 0) > 0 &&
+                        topic.status !== "completed" && (
+                          <span className="rounded-full border border-[#E5C158]/30 bg-[#0E0E10] px-2 py-0.5 font-mono text-[11px] text-[#E5C158]">
+                            Study:{" "}
+                            {formatMmSs(studySecondsByTopic[topic.id] ?? 0)} /
+                            2:00
+                          </span>
+                        )}
                     </div>
                     <span>
                       Updated {new Date(topic.updatedAt).toLocaleDateString()}
@@ -879,12 +1013,17 @@ export function RoadmapTrackerTab({
                                     target="_blank"
                                     rel="noopener noreferrer"
                                     onClick={() => {
-                                      if (topic.status === "not_started") {
-                                        void handleTopicStatusChange(
-                                          activeRoadmap.id,
-                                          topic.id,
-                                          "in_progress"
+                                      try {
+                                        localStorage.setItem(
+                                          EXTERNAL_STUDY_KEY,
+                                          JSON.stringify({
+                                            roadmapId: activeRoadmap.id,
+                                            topicId: topic.id,
+                                            openedAt: Date.now(),
+                                          })
                                         );
+                                      } catch {
+                                        // Ignore storage errors
                                       }
                                     }}
                                     className="inline-flex items-center gap-1.5 rounded-lg border border-[#26262B] bg-[#141417] px-3 py-1.5 text-xs font-medium text-[#E5C158] transition hover:border-[#E5C158]/50"
@@ -906,10 +1045,20 @@ export function RoadmapTrackerTab({
                                         "completed"
                                       )
                                     }
-                                    className="inline-flex items-center gap-1.5 rounded-lg border border-emerald-500/45 bg-emerald-950/50 px-3 py-1.5 text-xs font-semibold text-emerald-300 transition hover:bg-emerald-900/60"
+                                    disabled={
+                                      (studySecondsByTopic[topic.id] ?? 0) <
+                                      MIN_STUDY_SECONDS
+                                    }
+                                    className="inline-flex items-center gap-1.5 rounded-lg border border-emerald-500/45 bg-emerald-950/50 px-3 py-1.5 text-xs font-semibold text-emerald-300 transition hover:bg-emerald-900/60 disabled:cursor-not-allowed disabled:opacity-50"
                                   >
                                     <CheckCircle2 className="h-3.5 w-3.5" />
-                                    Mark Topic Completed
+                                    {(studySecondsByTopic[topic.id] ?? 0) >=
+                                    MIN_STUDY_SECONDS
+                                      ? "Mark Topic Completed"
+                                      : `Study 2:00 to Complete (${formatMmSs(
+                                          MIN_STUDY_SECONDS -
+                                            (studySecondsByTopic[topic.id] ?? 0)
+                                        )} left)`}
                                   </button>
                                 )}
 
