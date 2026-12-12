@@ -65,6 +65,12 @@ export default function Home() {
             >
               Contact Us
             </Link>
+            <Link
+              href="/unsubscribe"
+              className="transition hover:text-[#E5C158]"
+            >
+              Unsubscribe
+            </Link>
           </nav>
         </div>
       </footer>

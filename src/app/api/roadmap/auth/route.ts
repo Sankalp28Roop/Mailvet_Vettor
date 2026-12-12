@@ -20,6 +20,8 @@ export async function POST(req: NextRequest) {
       email?: string;
       name?: string;
       password?: string;
+      dateOfBirth?: string;
+      marketingOptIn?: boolean;
     };
 
     if (body.action === "logout") {
@@ -46,6 +48,35 @@ export async function POST(req: NextRequest) {
     }
 
     if (body.action === "register") {
+      const dobRaw = (body.dateOfBirth ?? "").trim();
+      const dobDate = dobRaw ? new Date(`${dobRaw}T00:00:00Z`) : null;
+      if (!dobDate || Number.isNaN(dobDate.getTime())) {
+        return NextResponse.json(
+          { error: "Please enter a valid Date of Birth for age verification." },
+          { status: 400 }
+        );
+      }
+
+      const today = new Date();
+      let age = today.getUTCFullYear() - dobDate.getUTCFullYear();
+      const monthDiff = today.getUTCMonth() - dobDate.getUTCMonth();
+      if (
+        monthDiff < 0 ||
+        (monthDiff === 0 && today.getUTCDate() < dobDate.getUTCDate())
+      ) {
+        age -= 1;
+      }
+
+      if (age < 18) {
+        return NextResponse.json(
+          {
+            error:
+              "Under India's DPDP Act (Section 9), users under 18 require verifiable parental consent and cannot self-register.",
+          },
+          { status: 403 }
+        );
+      }
+
       const existing = await findStudentByEmail(email);
       if (existing) {
         return NextResponse.json(
@@ -53,7 +84,11 @@ export async function POST(req: NextRequest) {
           { status: 409 }
         );
       }
-      const created = await createStudentAccount(email, name, password);
+      const created = await createStudentAccount(email, name, password, {
+        dateOfBirth: dobRaw,
+        ageVerified18Plus: true,
+        marketingOptIn: Boolean(body.marketingOptIn),
+      });
       const publicStudent = {
         id: created.id,
         email: created.email,

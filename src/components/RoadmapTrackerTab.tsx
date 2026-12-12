@@ -91,6 +91,8 @@ export function RoadmapTrackerTab({
   const [email, setEmail] = useState("");
   const [name, setName] = useState("");
   const [password, setPassword] = useState("");
+  const [dateOfBirth, setDateOfBirth] = useState("");
+  const [marketingOptIn, setMarketingOptIn] = useState(false);
   const [authError, setAuthError] = useState<string | null>(null);
   const [authSubmitting, setAuthSubmitting] = useState(false);
 
@@ -168,6 +170,27 @@ export function RoadmapTrackerTab({
   const handleAuthSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setAuthError(null);
+
+    if (authMode === "register") {
+      if (!dateOfBirth) {
+        setAuthError("Please enter your Date of Birth for 18+ age verification.");
+        return;
+      }
+      const dob = new Date(`${dateOfBirth}T00:00:00Z`);
+      const today = new Date();
+      let age = today.getUTCFullYear() - dob.getUTCFullYear();
+      const mDiff = today.getUTCMonth() - dob.getUTCMonth();
+      if (mDiff < 0 || (mDiff === 0 && today.getUTCDate() < dob.getUTCDate())) {
+        age -= 1;
+      }
+      if (Number.isNaN(age) || age < 18) {
+        setAuthError(
+          "Under India's DPDP Act (Section 9), users under 18 require verifiable parental consent and cannot self-register."
+        );
+        return;
+      }
+    }
+
     setAuthSubmitting(true);
     try {
       const res = await fetch("/api/roadmap/auth", {
@@ -178,6 +201,7 @@ export function RoadmapTrackerTab({
           email,
           name,
           password,
+          ...(authMode === "register" ? { dateOfBirth, marketingOptIn } : {}),
         }),
       });
       let data: { student?: PublicStudent; error?: string } = {};
@@ -633,13 +657,28 @@ export function RoadmapTrackerTab({
 
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
               {authMode === "register" && (
-                <input
-                  type="text"
-                  value={name}
-                  onChange={(e) => setName(e.target.value)}
-                  placeholder="Your Name"
-                  className="rounded-xl border border-[#2A2A30] bg-[#141417] px-3.5 py-2.5 text-sm text-[#FAFAFA] placeholder:text-[#71717A] focus:border-[#E5C158]/50 focus:outline-none"
-                />
+                <>
+                  <input
+                    type="text"
+                    value={name}
+                    onChange={(e) => setName(e.target.value)}
+                    placeholder="Your Name"
+                    className="rounded-xl border border-[#2A2A30] bg-[#141417] px-3.5 py-2.5 text-sm text-[#FAFAFA] placeholder:text-[#71717A] focus:border-[#E5C158]/50 focus:outline-none"
+                  />
+                  <div>
+                    <input
+                      type="date"
+                      required
+                      aria-label="Date of Birth (18+ required)"
+                      value={dateOfBirth}
+                      onChange={(e) => setDateOfBirth(e.target.value)}
+                      className="w-full rounded-xl border border-[#2A2A30] bg-[#141417] px-3.5 py-2.5 text-sm text-[#FAFAFA] focus:border-[#E5C158]/50 focus:outline-none"
+                    />
+                    <p className="mt-1 text-[11px] text-[#71717A]">
+                      Date of Birth (18+ required — DPDP Act)
+                    </p>
+                  </div>
+                </>
               )}
               <input
                 type="email"
@@ -672,6 +711,27 @@ export function RoadmapTrackerTab({
                 )}
               </button>
             </div>
+
+            {authMode === "register" && (
+              <label className="flex cursor-pointer items-center gap-2 text-xs text-[#A1A1AA]">
+                <input
+                  type="checkbox"
+                  checked={marketingOptIn}
+                  onChange={(e) => setMarketingOptIn(e.target.checked)}
+                  className="h-3.5 w-3.5 rounded border-[#2A2A30] bg-[#0E0E10]"
+                />
+                <span>
+                  Optional: Send me study roadmap reminders (you can{" "}
+                  <a
+                    href="/unsubscribe"
+                    className="text-[#E5C158] underline underline-offset-2"
+                  >
+                    unsubscribe anytime
+                  </a>
+                  ).
+                </span>
+              </label>
+            )}
 
             {authError && (
               <p className="text-xs font-medium text-rose-300">{authError}</p>

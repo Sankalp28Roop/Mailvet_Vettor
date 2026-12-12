@@ -94,6 +94,42 @@ export function RulesContent() {
           details before submitting any job or internship application.
         </p>
       </section>
+
+      <section className="space-y-1.5">
+        <h3 className="text-base font-semibold text-[#FAFAFA]">
+          7. Age Gate (DPDP Act), Self-Hosted Fonts, Zero Session Replay &amp;
+          Opt-Out
+        </h3>
+        <ul className="list-disc space-y-1 pl-5">
+          <li>
+            <strong>18+ Age Verification (India DPDP Act, Section 9):</strong>{" "}
+            Student account registration requires Date of Birth verification;
+            users under 18 cannot self-register without verifiable parental
+            consent.
+          </li>
+          <li>
+            <strong>Self-Hosted Fonts (GDPR):</strong> All web fonts are bundled
+            and served locally at build time—your browser never contacts{" "}
+            <code>fonts.googleapis.com</code>.
+          </li>
+          <li>
+            <strong>Zero Session Replay (CIPA / Privacy):</strong> MailVet does
+            not load Hotjar, Clarity, FullStory, PostHog, or any keystroke /
+            screen-recording trackers.
+          </li>
+          <li>
+            <strong>1-Click Unsubscribe:</strong> Study reminders are opt-in
+            only and can be disabled anytime at{" "}
+            <a
+              href="/unsubscribe"
+              className="text-[#E5C158] underline underline-offset-2"
+            >
+              /unsubscribe
+            </a>
+            .
+          </li>
+        </ul>
+      </section>
     </div>
   );
 }

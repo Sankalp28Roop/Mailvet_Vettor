@@ -86,6 +86,9 @@ export function LegalPageShell({
             <Link href="/contact" className="hover:text-[#E5C158]">
               Contact Us
             </Link>
+            <Link href="/unsubscribe" className="hover:text-[#E5C158]">
+              Unsubscribe
+            </Link>
           </nav>
         </div>
       </footer>

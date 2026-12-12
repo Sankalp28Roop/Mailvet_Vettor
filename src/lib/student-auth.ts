@@ -10,6 +10,9 @@ export interface StudentAccount {
   email: string;
   name: string;
   passwordHash: string;
+  dateOfBirth?: string;
+  ageVerified18Plus?: boolean;
+  marketingOptIn?: boolean;
   createdAt: string;
 }
 
@@ -125,7 +128,8 @@ export async function findStudentByEmail(
 export async function createStudentAccount(
   email: string,
   name: string,
-  password: string
+  password: string,
+  options?: { dateOfBirth?: string; ageVerified18Plus?: boolean; marketingOptIn?: boolean }
 ): Promise<StudentAccount> {
   const normalized = email.trim().toLowerCase();
   const account: StudentAccount = {
@@ -133,6 +137,9 @@ export async function createStudentAccount(
     email: normalized,
     name: name.trim() || normalized.split("@")[0] || "Student",
     passwordHash: hashPassword(password),
+    dateOfBirth: options?.dateOfBirth,
+    ageVerified18Plus: Boolean(options?.ageVerified18Plus),
+    marketingOptIn: Boolean(options?.marketingOptIn),
     createdAt: new Date().toISOString(),
   };
   loadAccountsFromDisk();
@@ -140,6 +147,21 @@ export async function createStudentAccount(
   persistAccountsToDisk();
   await kvSet(`mailvet:student:${normalized}`, JSON.stringify(account));
   return account;
+}
+
+export async function unsubscribeStudentByEmail(email: string): Promise<boolean> {
+  const normalized = email.trim().toLowerCase();
+  const existing = await findStudentByEmail(normalized);
+  if (!existing) return false;
+  const updated: StudentAccount = {
+    ...existing,
+    marketingOptIn: false,
+  };
+  loadAccountsFromDisk();
+  memoryAccounts.set(normalized, updated);
+  persistAccountsToDisk();
+  await kvSet(`mailvet:student:${normalized}`, JSON.stringify(updated));
+  return true;
 }
 
 export function signStudentToken(student: PublicStudent): string {
