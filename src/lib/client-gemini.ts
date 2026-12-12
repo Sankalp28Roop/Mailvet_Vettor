@@ -4,6 +4,7 @@ import type {
 } from "@/lib/client-gmail";
 import { cleanIncomingMessage } from "@/lib/client-parser";
 import type { LocalAiConfig } from "@/lib/local-vault";
+import type { StudentRoadmap } from "@/lib/roadmap-store";
 import type { AnalysisResult } from "@/types/analysis";
 import type {
   ApplyQueueBundle,
@@ -614,5 +615,146 @@ export function getSampleDemoAnalysis(): AnalysisResult {
       reasoning:
         "You meet every core requirement including Next.js App Router, FastAPI, PostgreSQL, and structured LLM outputs, and you are already local to San Francisco. Highlight your AWS ECS/Docker orchestration and 62% document-triage latency/time reduction while noting Kubernetes and Rust as preferred-only gaps.",
     },
+  };
+}
+
+export async function generateUpskillingRoadmapClient(
+  subjectOrRole: string,
+  missingSkills: string[],
+  resumeText: string,
+  config: LocalAiConfig
+): Promise<StudentRoadmap> {
+  const prompt = `Create a focused, practical 6-topic upskilling study roadmap for a student/candidate targeting:
+Subject / Target Role: ${subjectOrRole}
+Skills / Gaps to Cover: ${missingSkills.length > 0 ? missingSkills.join(", ") : "Core industry fundamentals"}
+Candidate Resume Context (for level calibration):
+${resumeText ? resumeText.slice(0, 4000) : "No resume provided — assume motivated CS/engineering student."}
+
+Return strict JSON matching:
+{
+  "topics": [
+    {
+      "title": "Short topic title",
+      "summary": "1-2 concise sentences on what to learn and why it matters",
+      "estimatedHours": 4,
+      "projectTask": "1 concrete proof-of-work mini-task or GitHub deliverable"
+    }
+  ]
+}`;
+
+  const schema = {
+    type: "OBJECT",
+    properties: {
+      topics: {
+        type: "ARRAY",
+        items: {
+          type: "OBJECT",
+          properties: {
+            title: { type: "STRING" },
+            summary: { type: "STRING" },
+            estimatedHours: { type: "NUMBER" },
+            projectTask: { type: "STRING" },
+          },
+          required: ["title", "summary", "estimatedHours", "projectTask"],
+        },
+      },
+    },
+    required: ["topics"],
+  };
+
+  const parsed = await callDirectAiJson<{
+    topics: Array<{
+      title: string;
+      summary: string;
+      estimatedHours: number;
+      projectTask: string;
+    }>;
+  }>(
+    config,
+    "You are an executive technical career coach. Create concise, high-ROI study topics with concrete proof-of-work tasks.",
+    prompt,
+    schema
+  );
+
+  const now = new Date().toISOString();
+  return {
+    id: `rm_${Date.now()}`,
+    subject: subjectOrRole.trim() || "Career Upskilling Roadmap",
+    targetRole: subjectOrRole.trim() || "Software Engineer",
+    skills: missingSkills,
+    createdAt: now,
+    updatedAt: now,
+    topics: (parsed.topics || []).slice(0, 10).map((t, idx) => ({
+      id: `top_${Date.now()}_${idx}`,
+      title: t.title,
+      summary: t.summary,
+      estimatedHours: Math.max(1, Math.round(Number(t.estimatedHours) || 3)),
+      projectTask: t.projectTask,
+      status: "not_started",
+      updatedAt: now,
+    })),
+  };
+}
+
+export function getSampleDemoRoadmap(
+  subjectOrRole: string,
+  missingSkills: string[]
+): StudentRoadmap {
+  const now = new Date().toISOString();
+  const label = subjectOrRole.trim() || "Full-Stack AI Engineer";
+  const skills =
+    missingSkills.length > 0
+      ? missingSkills
+      : ["TypeScript", "System Design", "Docker & CI/CD", "LLM Evals"];
+
+  return {
+    id: `rm_demo_${Date.now()}`,
+    subject: label,
+    targetRole: label,
+    skills,
+    createdAt: now,
+    updatedAt: now,
+    topics: [
+      {
+        id: `top_demo_1_${Date.now()}`,
+        title: `Core Foundations for ${skills[0] || label}`,
+        summary:
+          "Master essential syntax, patterns, and common interview pitfalls.",
+        estimatedHours: 4,
+        projectTask: "Solve 5 targeted exercises and push notes to GitHub.",
+        status: "not_started",
+        updatedAt: now,
+      },
+      {
+        id: `top_demo_2_${Date.now()}`,
+        title: `${skills[1] || "API & Backend Architecture"} Deep Dive`,
+        summary:
+          "Build clean REST/RPC endpoints with validation, auth cookies, and error handling.",
+        estimatedHours: 6,
+        projectTask: "Ship a documented mini-API with Postman/curl tests.",
+        status: "not_started",
+        updatedAt: now,
+      },
+      {
+        id: `top_demo_3_${Date.now()}`,
+        title: `${skills[2] || "Deployment & Containers"}`,
+        summary:
+          "Containerize your service and automate lint/build checks before deploy.",
+        estimatedHours: 3,
+        projectTask: "Add a working Dockerfile + GitHub Actions workflow.",
+        status: "not_started",
+        updatedAt: now,
+      },
+      {
+        id: `top_demo_4_${Date.now()}`,
+        title: "End-to-End Proof-of-Work Capstone",
+        summary:
+          "Combine all target skills into one deployed project with metrics in your README.",
+        estimatedHours: 8,
+        projectTask: "Deploy live on Vercel and add 2 quantified resume bullets.",
+        status: "not_started",
+        updatedAt: now,
+      },
+    ],
   };
 }

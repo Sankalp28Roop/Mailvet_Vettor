@@ -34,6 +34,7 @@ import { PricingView } from "@/components/PricingView";
 import { ReceiptsSettingsTab } from "@/components/ReceiptsSettingsTab";
 import { ResultsView } from "@/components/ResultsView";
 import { ResumePanel } from "@/components/ResumePanel";
+import { RoadmapTrackerTab } from "@/components/RoadmapTrackerTab";
 import { SignaturePanel } from "@/components/SignaturePanel";
 import { TailorDrawer } from "@/components/TailorDrawer";
 import { downloadIcsFile } from "@/lib/calendar";
@@ -75,7 +76,7 @@ import {
 import type { AnalysisResult } from "@/types/analysis";
 import type { JobListing } from "@/types/jobs";
 
-type WorkspaceTab = "analyst" | "jobs" | "receipts" | "pricing";
+type WorkspaceTab = "analyst" | "jobs" | "roadmap" | "receipts" | "pricing";
 
 export function MailVetWorkspace() {
   const [activeTab, setActiveTab] = useState<WorkspaceTab>("analyst");
@@ -677,6 +678,7 @@ export function MailVetWorkspace() {
   }> = [
     { id: "analyst", label: "Executive Email Analyst", icon: Mail },
     { id: "jobs", label: "Jobs, Tailoring & Gap Copilot", icon: Briefcase },
+    { id: "roadmap", label: "Upskilling Roadmap", icon: Compass },
     { id: "receipts", label: "Receipts & Gmail Settings", icon: MailCheck },
     { id: "pricing", label: "Plans & Razorpay", icon: Crown },
   ];
@@ -1107,6 +1109,18 @@ export function MailVetWorkspace() {
               />
             )}
 
+            {/* Tab 3: Built-in Upskilling Roadmap & Progress Tracker */}
+            {activeTab === "roadmap" && (
+              <RoadmapTrackerTab
+                resumeText={resumeText}
+                aiConfig={aiConfig}
+                suggestedSkills={
+                  result?.eligibility_assessment.missing_qualifications ?? []
+                }
+                onRequireAiKey={handleRequireAiKey}
+              />
+            )}
+
             {/* Tab 5: Integrated Plans & Razorpay Checkout */}
             {activeTab === "pricing" && (
               <section className="rounded-2xl border border-[#26262B] bg-[#0E0E10] p-6 sm:p-8">
@@ -1229,12 +1243,20 @@ export function MailVetWorkspace() {
                   ? `Detected graduation ${resumeQuickStats.latestYear} with no active role. Prioritize skill-first roles and ship verifiable proof-of-work.`
                   : "Turn missing JD requirements into a structured learning & project roadmap."}
               </p>
+              <button
+                type="button"
+                onClick={() => setActiveTab("roadmap")}
+                className="btn-gold-shimmer mt-4 inline-flex w-full items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-[#F3D77A] via-[#D4AF37] to-[#B08420] px-3.5 py-2.5 text-sm font-semibold text-[#09090B] transition"
+              >
+                <Compass className="h-4 w-4" />
+                Open Built-in Roadmap
+              </button>
               <a
                 href="https://ai-roadmapper.vercel.app"
                 target="_blank"
                 rel="noopener noreferrer"
                 onClick={handleOpenRoadmapperClick}
-                className="mt-4 inline-flex w-full items-center justify-center gap-2 rounded-xl border border-[#E5C158]/50 bg-[#18181B] px-3.5 py-2.5 text-sm font-semibold text-[#E5C158] transition hover:border-[#E5C158]"
+                className="mt-2 inline-flex w-full items-center justify-center gap-2 rounded-xl border border-[#26262B] bg-[#141417] px-3.5 py-2 text-xs font-medium text-[#A1A1AA] transition hover:border-[#E5C158]/40 hover:text-[#E5C158]"
               >
                 {openingRoadmapper ? (
                   <>
@@ -1407,12 +1429,23 @@ export function MailVetWorkspace() {
                     ? `Detected graduation ${resumeQuickStats.latestYear} with no active role. Prioritize skill-first roles and ship verifiable proof-of-work.`
                     : "Turn missing JD requirements into a structured learning & project roadmap."}
                 </p>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setActiveTab("roadmap");
+                    setMobileVaultOpen(false);
+                  }}
+                  className="btn-gold-shimmer mt-3 inline-flex w-full items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-[#F3D77A] via-[#D4AF37] to-[#B08420] px-3 py-2 text-xs sm:text-sm font-semibold text-[#09090B] transition"
+                >
+                  <Compass className="h-4 w-4" />
+                  Open Built-in Roadmap
+                </button>
                 <a
                   href="https://ai-roadmapper.vercel.app"
                   target="_blank"
                   rel="noopener noreferrer"
                   onClick={handleOpenRoadmapperClick}
-                  className="mt-3 inline-flex w-full items-center justify-center gap-2 rounded-xl border border-[#E5C158]/50 bg-[#18181B] px-3 py-2 text-xs sm:text-sm font-semibold text-[#E5C158] transition hover:border-[#E5C158]"
+                  className="mt-2 inline-flex w-full items-center justify-center gap-2 rounded-xl border border-[#26262B] bg-[#141417] px-3 py-2 text-xs font-medium text-[#A1A1AA] transition hover:border-[#E5C158]/40 hover:text-[#E5C158]"
                 >
                   {openingRoadmapper ? (
                     <>

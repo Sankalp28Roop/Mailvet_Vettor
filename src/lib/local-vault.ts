@@ -1,3 +1,4 @@
+import type { StudentRoadmap } from "@/lib/roadmap-store";
 import type { AnalysisResult } from "@/types/analysis";
 
 export type AiProviderMode = "gemini" | "ollama";
@@ -511,5 +512,26 @@ export async function wipeAllLocalData(): Promise<void> {
     }
   } catch {
     // Ignore IDB delete errors
+  }
+}
+
+export async function saveRoadmapsLocally(
+  roadmaps: StudentRoadmap[]
+): Promise<void> {
+  if (typeof window === "undefined") return;
+  try {
+    await idbSet("studentRoadmaps", roadmaps.slice(0, 20));
+  } catch {
+    // Ignore IDB write errors
+  }
+}
+
+export async function loadRoadmapsLocally(): Promise<StudentRoadmap[]> {
+  if (typeof window === "undefined") return [];
+  try {
+    const val = await idbGet<StudentRoadmap[]>("studentRoadmaps");
+    return Array.isArray(val) ? val : [];
+  } catch {
+    return [];
   }
 }

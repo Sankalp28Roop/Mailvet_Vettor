@@ -1,0 +1,679 @@
+"use client";
+
+import {
+  CheckCircle2,
+  Circle,
+  Clock,
+  Compass,
+  ExternalLink,
+  Loader2,
+  LogIn,
+  LogOut,
+  Plus,
+  Rocket,
+  Sparkles,
+  Trash2,
+  UserCheck,
+  UserPlus,
+} from "lucide-react";
+import { useCallback, useEffect, useState } from "react";
+import {
+  generateUpskillingRoadmapClient,
+  getSampleDemoRoadmap,
+} from "@/lib/client-gemini";
+import {
+  loadRoadmapsLocally,
+  saveRoadmapsLocally,
+  type LocalAiConfig,
+} from "@/lib/local-vault";
+import type { StudentRoadmap, TopicStatus } from "@/lib/roadmap-store";
+import type { PublicStudent } from "@/lib/student-auth";
+
+interface RoadmapTrackerTabProps {
+  resumeText: string;
+  aiConfig: LocalAiConfig;
+  suggestedSkills?: string[];
+  onRequireAiKey: (reason: string) => void;
+}
+
+const STATUS_META: Record<
+  TopicStatus,
+  { label: string; badgeClass: string }
+> = {
+  not_started: {
+    label: "Not Started",
+    badgeClass: "border-[#26262B] bg-[#141417] text-[#A1A1AA]",
+  },
+  in_progress: {
+    label: "In Progress",
+    badgeClass: "border-[#E5C158]/50 bg-[#E5C158]/15 text-[#F3D77A]",
+  },
+  completed: {
+    label: "Completed",
+    badgeClass: "border-emerald-500/40 bg-emerald-950/40 text-emerald-300",
+  },
+};
+
+export function RoadmapTrackerTab({
+  resumeText,
+  aiConfig,
+  suggestedSkills = [],
+  onRequireAiKey,
+}: RoadmapTrackerTabProps) {
+  const [student, setStudent] = useState<PublicStudent | null>(null);
+  const [authLoading, setAuthLoading] = useState(true);
+  const [authMode, setAuthMode] = useState<"login" | "register">("login");
+  const [email, setEmail] = useState("");
+  const [name, setName] = useState("");
+  const [password, setPassword] = useState("");
+  const [authError, setAuthError] = useState<string | null>(null);
+  const [authSubmitting, setAuthSubmitting] = useState(false);
+
+  const [roadmaps, setRoadmaps] = useState<StudentRoadmap[]>([]);
+  const [selectedId, setSelectedId] = useState<string | null>(null);
+
+  const [subjectInput, setSubjectInput] = useState("");
+  const [skillsInput, setSkillsInput] = useState(suggestedSkills.join(", "));
+  const [isGenerating, setIsGenerating] = useState(false);
+  const [genError, setGenError] = useState<string | null>(null);
+  const [syncNotice, setSyncNotice] = useState<string | null>(null);
+
+  const flashNotice = (msg: string) => {
+    setSyncNotice(msg);
+    setTimeout(() => setSyncNotice(null), 3000);
+  };
+
+  const fetchAccountRoadmaps = useCallback(async () => {
+    try {
+      const res = await fetch("/api/roadmap/progress", { cache: "no-store" });
+      if (!res.ok) return;
+      const data = (await res.json()) as { roadmaps?: StudentRoadmap[] };
+      if (Array.isArray(data.roadmaps)) {
+        setRoadmaps(data.roadmaps);
+        void saveRoadmapsLocally(data.roadmaps);
+        if (data.roadmaps.length > 0) {
+          setSelectedId((prev) => prev || data.roadmaps![0].id);
+        }
+      }
+    } catch {
+      // Fall back to local IndexedDB copy
+    }
+  }, []);
+
+  useEffect(() => {
+    let active = true;
+    (async () => {
+      try {
+        const [localList, authRes] = await Promise.all([
+          loadRoadmapsLocally(),
+          fetch("/api/roadmap/auth", { cache: "no-store" }),
+        ]);
+        if (!active) return;
+
+        if (localList.length > 0) {
+          setRoadmaps(localList);
+          setSelectedId(localList[0].id);
+        }
+
+        if (authRes.ok) {
+          const data = (await authRes.json()) as {
+            student: PublicStudent | null;
+          };
+          setStudent(data.student);
+          if (data.student) {
+            await fetchAccountRoadmaps();
+          }
+        }
+      } finally {
+        if (active) setAuthLoading(false);
+      }
+    })();
+
+    return () => {
+      active = false;
+    };
+  }, [fetchAccountRoadmaps]);
+
+  const handleAuthSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setAuthError(null);
+    setAuthSubmitting(true);
+    try {
+      const res = await fetch("/api/roadmap/auth", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          action: authMode,
+          email,
+          name,
+          password,
+        }),
+      });
+      const data = (await res.json()) as {
+        student?: PublicStudent;
+        error?: string;
+      };
+      if (!res.ok || !data.student) {
+        setAuthError(data.error || "Authentication failed.");
+        return;
+      }
+      setStudent(data.student);
+      setPassword("");
+
+      // Sync any locally created roadmaps up to the newly signed-in account
+      const localExisting = await loadRoadmapsLocally();
+      await fetchAccountRoadmaps();
+      if (localExisting.length > 0 && authMode === "register") {
+        for (const rm of localExisting) {
+          await fetch("/api/roadmap/progress", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ roadmap: rm }),
+          });
+        }
+        await fetchAccountRoadmaps();
+      }
+      flashNotice(`Signed in as ${data.student.email} — progress synced.`);
+    } catch {
+      setAuthError("Network error while signing in.");
+    } finally {
+      setAuthSubmitting(false);
+    }
+  };
+
+  const handleLogout = async () => {
+    await fetch("/api/roadmap/auth", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ action: "logout" }),
+    });
+    setStudent(null);
+    flashNotice("Signed out. Local copy remains in your browser.");
+  };
+
+  const handleGenerateRoadmap = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setGenError(null);
+    const subject = subjectInput.trim() || "Software Engineering Upskilling";
+    const parsedSkills = skillsInput
+      .split(",")
+      .map((s) => s.trim())
+      .filter(Boolean);
+
+    const hasAi =
+      aiConfig.provider === "ollama" || aiConfig.geminiKey.trim().length > 0;
+
+    setIsGenerating(true);
+    try {
+      const created = hasAi
+        ? await generateUpskillingRoadmapClient(
+            subject,
+            parsedSkills,
+            resumeText,
+            aiConfig
+          )
+        : getSampleDemoRoadmap(subject, parsedSkills);
+
+      const nextList = [created, ...roadmaps];
+      setRoadmaps(nextList);
+      setSelectedId(created.id);
+      await saveRoadmapsLocally(nextList);
+
+      if (student) {
+        await fetch("/api/roadmap/progress", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ roadmap: created }),
+        });
+        flashNotice("Roadmap saved to your student account.");
+      } else {
+        flashNotice(
+          hasAi
+            ? "Roadmap generated locally. Sign in above to bind it to your account."
+            : "Demo roadmap created (add your Gemini key for custom AI roadmaps)."
+        );
+      }
+      setSubjectInput("");
+    } catch (err) {
+      const msg =
+        err instanceof Error ? err.message : "Failed to generate roadmap.";
+      if (msg === "GEMINI_KEY_MISSING") {
+        onRequireAiKey("Enter your Gemini API key to generate custom roadmaps.");
+      } else {
+        setGenError(msg);
+      }
+    } finally {
+      setIsGenerating(false);
+    }
+  };
+
+  const handleTopicStatusChange = async (
+    roadmapId: string,
+    topicId: string,
+    nextStatus: TopicStatus
+  ) => {
+    const now = new Date().toISOString();
+    const updatedList = roadmaps.map((rm) => {
+      if (rm.id !== roadmapId) return rm;
+      return {
+        ...rm,
+        updatedAt: now,
+        topics: rm.topics.map((t) =>
+          t.id === topicId ? { ...t, status: nextStatus, updatedAt: now } : t
+        ),
+      };
+    });
+
+    setRoadmaps(updatedList);
+    await saveRoadmapsLocally(updatedList);
+
+    if (student) {
+      try {
+        await fetch("/api/roadmap/progress", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ roadmapId, topicId, status: nextStatus }),
+        });
+        flashNotice("Progress saved to your account.");
+      } catch {
+        // Already saved locally in IndexedDB
+      }
+    }
+  };
+
+  const handleDeleteRoadmap = async (roadmapId: string) => {
+    const filtered = roadmaps.filter((r) => r.id !== roadmapId);
+    setRoadmaps(filtered);
+    await saveRoadmapsLocally(filtered);
+    if (selectedId === roadmapId) {
+      setSelectedId(filtered[0]?.id ?? null);
+    }
+    if (student) {
+      await fetch(`/api/roadmap/progress?id=${encodeURIComponent(roadmapId)}`, {
+        method: "DELETE",
+      });
+    }
+  };
+
+  const activeRoadmap =
+    roadmaps.find((r) => r.id === selectedId) ?? roadmaps[0] ?? null;
+
+  const completedCount =
+    activeRoadmap?.topics.filter((t) => t.status === "completed").length ?? 0;
+  const inProgressCount =
+    activeRoadmap?.topics.filter((t) => t.status === "in_progress").length ?? 0;
+  const totalTopics = activeRoadmap?.topics.length ?? 0;
+  const progressPct =
+    totalTopics > 0 ? Math.round((completedCount / totalTopics) * 100) : 0;
+
+  return (
+    <div className="space-y-6">
+      {/* 1. Student Login / Account Sync Card */}
+      <section className="rounded-2xl border border-[#26262B] bg-[#0E0E10] p-5 shadow-xl shadow-black/30 sm:p-6">
+        <div className="flex flex-col justify-between gap-4 lg:flex-row lg:items-center">
+          <div className="flex items-start gap-3">
+            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-[#E5C158]/35 bg-[#141417] text-[#E5C158]">
+              {student ? (
+                <UserCheck className="h-5 w-5" />
+              ) : (
+                <LogIn className="h-5 w-5" />
+              )}
+            </div>
+            <div>
+              <h2 className="text-base sm:text-lg font-semibold text-[#FAFAFA]">
+                {student
+                  ? `Signed in as ${student.name} (${student.email})`
+                  : "Student Login — Save Roadmap Progress Across Sessions"}
+              </h2>
+              <p className="mt-0.5 text-sm text-[#A1A1AA]">
+                {student
+                  ? "Your completed and in-progress study topics stay saved to your account even after closing MailVet."
+                  : "Sign in or create a free student login so your completed and in-progress topics persist even after closing the browser."}
+              </p>
+            </div>
+          </div>
+
+          {student && (
+            <button
+              type="button"
+              onClick={() => void handleLogout()}
+              className="inline-flex shrink-0 items-center justify-center gap-1.5 rounded-xl border border-[#26262B] bg-[#16161A] px-4 py-2 text-xs sm:text-sm font-medium text-[#FAFAFA] transition hover:border-rose-500/40 hover:text-rose-300"
+            >
+              <LogOut className="h-4 w-4" />
+              Sign Out
+            </button>
+          )}
+        </div>
+
+        {!authLoading && !student && (
+          <form
+            onSubmit={(e) => void handleAuthSubmit(e)}
+            className="mt-5 space-y-3 border-t border-[#26262B] pt-4"
+          >
+            <div className="flex flex-wrap items-center gap-2">
+              <button
+                type="button"
+                onClick={() => {
+                  setAuthMode("login");
+                  setAuthError(null);
+                }}
+                className={`inline-flex items-center gap-1.5 rounded-lg border px-3 py-1.5 text-xs font-semibold transition ${
+                  authMode === "login"
+                    ? "border-[#E5C158]/50 bg-[#18181B] text-[#FAFAFA]"
+                    : "border-[#26262B] bg-[#141417] text-[#A1A1AA]"
+                }`}
+              >
+                <LogIn className="h-3.5 w-3.5 text-[#E5C158]" />
+                Sign In
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setAuthMode("register");
+                  setAuthError(null);
+                }}
+                className={`inline-flex items-center gap-1.5 rounded-lg border px-3 py-1.5 text-xs font-semibold transition ${
+                  authMode === "register"
+                    ? "border-[#E5C158]/50 bg-[#18181B] text-[#FAFAFA]"
+                    : "border-[#26262B] bg-[#141417] text-[#A1A1AA]"
+                }`}
+              >
+                <UserPlus className="h-3.5 w-3.5 text-[#E5C158]" />
+                Create Student Account
+              </button>
+            </div>
+
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
+              {authMode === "register" && (
+                <input
+                  type="text"
+                  value={name}
+                  onChange={(e) => setName(e.target.value)}
+                  placeholder="Your Name"
+                  className="rounded-xl border border-[#2A2A30] bg-[#141417] px-3.5 py-2.5 text-sm text-[#FAFAFA] placeholder:text-[#71717A] focus:border-[#E5C158]/50 focus:outline-none"
+                />
+              )}
+              <input
+                type="email"
+                required
+                value={email}
+                onChange={(e) => setEmail(e.target.value)}
+                placeholder="student@university.edu"
+                className="rounded-xl border border-[#2A2A30] bg-[#141417] px-3.5 py-2.5 text-sm text-[#FAFAFA] placeholder:text-[#71717A] focus:border-[#E5C158]/50 focus:outline-none"
+              />
+              <input
+                type="password"
+                required
+                minLength={6}
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+                placeholder="Password (min 6 chars)"
+                className="rounded-xl border border-[#2A2A30] bg-[#141417] px-3.5 py-2.5 text-sm text-[#FAFAFA] placeholder:text-[#71717A] focus:border-[#E5C158]/50 focus:outline-none"
+              />
+              <button
+                type="submit"
+                disabled={authSubmitting}
+                className="btn-gold-shimmer inline-flex items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-[#F3D77A] via-[#D4AF37] to-[#B08420] px-4 py-2.5 text-sm font-semibold text-[#09090B] transition disabled:opacity-60"
+              >
+                {authSubmitting ? (
+                  <Loader2 className="h-4 w-4 animate-spin" />
+                ) : authMode === "register" ? (
+                  "Create & Sync"
+                ) : (
+                  "Sign In & Sync"
+                )}
+              </button>
+            </div>
+
+            {authError && (
+              <p className="text-xs font-medium text-rose-300">{authError}</p>
+            )}
+          </form>
+        )}
+
+        {syncNotice && (
+          <div className="mt-3 rounded-xl border border-[#E5C158]/35 bg-[#141417] px-3.5 py-2 text-xs text-[#F3D77A]">
+            {syncNotice}
+          </div>
+        )}
+      </section>
+
+      {/* 2. Generate Built-In Upskilling Roadmap */}
+      <section className="rounded-2xl border border-[#26262B] bg-[#0E0E10] p-5 shadow-xl shadow-black/30 sm:p-6">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="flex items-center gap-3">
+            <div className="flex h-10 w-10 items-center justify-center rounded-xl border border-[#26262B] bg-[#141417] text-[#E5C158]">
+              <Compass className="h-5 w-5" />
+            </div>
+            <div>
+              <h2 className="text-base sm:text-lg font-semibold text-[#FAFAFA]">
+                Built-in Upskilling Roadmap Generator
+              </h2>
+              <p className="text-sm text-[#A1A1AA]">
+                Generate a topic-by-topic study plan from your missing skills
+                and track progress right here.
+              </p>
+            </div>
+          </div>
+
+          <a
+            href="https://ai-roadmapper.vercel.app"
+            target="_blank"
+            rel="noopener noreferrer"
+            className="inline-flex items-center gap-1.5 rounded-xl border border-[#26262B] bg-[#141417] px-3.5 py-2 text-xs font-medium text-[#A1A1AA] transition hover:border-[#E5C158]/40 hover:text-[#E5C158]"
+          >
+            <Rocket className="h-3.5 w-3.5 text-[#E5C158]" />
+            Optional Reference: ai-roadmapper
+            <ExternalLink className="h-3 w-3" />
+          </a>
+        </div>
+
+        <form
+          onSubmit={(e) => void handleGenerateRoadmap(e)}
+          className="mt-5 grid grid-cols-1 gap-3 lg:grid-cols-12"
+        >
+          <div className="lg:col-span-5">
+            <label className="mb-1.5 block text-xs font-medium uppercase tracking-wider text-[#A1A1AA]">
+              Subject or Target Role
+            </label>
+            <input
+              type="text"
+              value={subjectInput}
+              onChange={(e) => setSubjectInput(e.target.value)}
+              placeholder="e.g. Full-Stack AI Engineer or System Design"
+              className="w-full rounded-xl border border-[#2A2A30] bg-[#141417] px-3.5 py-2.5 text-sm text-[#FAFAFA] placeholder:text-[#71717A] focus:border-[#E5C158]/50 focus:outline-none"
+            />
+          </div>
+
+          <div className="lg:col-span-5">
+            <label className="mb-1.5 block text-xs font-medium uppercase tracking-wider text-[#A1A1AA]">
+              Topics / Missing Skills (comma-separated)
+            </label>
+            <input
+              type="text"
+              value={skillsInput}
+              onChange={(e) => setSkillsInput(e.target.value)}
+              placeholder="e.g. Docker, Kubernetes, PostgreSQL, Next.js"
+              className="w-full rounded-xl border border-[#2A2A30] bg-[#141417] px-3.5 py-2.5 text-sm text-[#FAFAFA] placeholder:text-[#71717A] focus:border-[#E5C158]/50 focus:outline-none"
+            />
+          </div>
+
+          <div className="flex items-end lg:col-span-2">
+            <button
+              type="submit"
+              disabled={isGenerating}
+              className="btn-gold-shimmer inline-flex w-full items-center justify-center gap-1.5 rounded-xl bg-gradient-to-r from-[#F3D77A] via-[#D4AF37] to-[#B08420] px-4 py-2.5 text-sm font-semibold text-[#09090B] transition disabled:opacity-60"
+            >
+              {isGenerating ? (
+                <>
+                  <Loader2 className="h-4 w-4 animate-spin" />
+                  Building...
+                </>
+              ) : (
+                <>
+                  <Plus className="h-4 w-4" />
+                  Create Roadmap
+                </>
+              )}
+            </button>
+          </div>
+        </form>
+
+        {genError && (
+          <p className="mt-3 text-xs font-medium text-rose-300">{genError}</p>
+        )}
+      </section>
+
+      {/* 3. Saved Roadmaps & Interactive Topic Progress */}
+      {roadmaps.length > 0 && activeRoadmap ? (
+        <section className="rounded-2xl border border-[#26262B] bg-[#0E0E10] p-5 shadow-xl shadow-black/30 sm:p-6">
+          {/* Roadmap Selector Tabs */}
+          {roadmaps.length > 1 && (
+            <div className="mb-5 flex flex-wrap gap-2 border-b border-[#26262B] pb-4">
+              {roadmaps.map((rm) => (
+                <button
+                  key={rm.id}
+                  type="button"
+                  onClick={() => setSelectedId(rm.id)}
+                  className={`rounded-xl border px-3.5 py-1.5 text-xs font-semibold transition ${
+                    rm.id === activeRoadmap.id
+                      ? "border-[#E5C158]/50 bg-[#18181B] text-[#FAFAFA]"
+                      : "border-[#26262B] bg-[#141417] text-[#A1A1AA] hover:text-[#FAFAFA]"
+                  }`}
+                >
+                  {rm.subject}
+                </button>
+              ))}
+            </div>
+          )}
+
+          {/* Active Roadmap Header & Progress Bar */}
+          <div className="flex flex-wrap items-start justify-between gap-4">
+            <div>
+              <div className="flex items-center gap-2">
+                <Sparkles className="h-4 w-4 text-[#E5C158]" />
+                <h3 className="text-lg font-semibold text-[#FAFAFA]">
+                  {activeRoadmap.subject}
+                </h3>
+              </div>
+              <p className="mt-1 text-xs sm:text-sm text-[#A1A1AA]">
+                {completedCount} of {totalTopics} completed &bull;{" "}
+                {inProgressCount} in progress
+              </p>
+            </div>
+
+            <button
+              type="button"
+              onClick={() => void handleDeleteRoadmap(activeRoadmap.id)}
+              className="inline-flex items-center gap-1.5 rounded-xl border border-[#26262B] bg-[#141417] px-3 py-1.5 text-xs font-medium text-[#A1A1AA] transition hover:border-rose-500/40 hover:text-rose-300"
+            >
+              <Trash2 className="h-3.5 w-3.5" />
+              Delete Roadmap
+            </button>
+          </div>
+
+          <div className="mt-4 h-2.5 w-full overflow-hidden rounded-full border border-[#26262B] bg-[#141417]">
+            <div
+              className="h-full rounded-full bg-gradient-to-r from-[#F3D77A] via-[#D4AF37] to-emerald-400 transition-all duration-300"
+              style={{ width: `${progressPct}%` }}
+            />
+          </div>
+
+          {/* Topic Checklist */}
+          <div className="mt-5 space-y-3">
+            {activeRoadmap.topics.map((topic, idx) => {
+              const meta = STATUS_META[topic.status];
+              return (
+                <article
+                  key={topic.id}
+                  className="rounded-xl border border-[#26262B] bg-[#141417] p-4 transition hover:border-[#E5C158]/35"
+                >
+                  <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-start">
+                    <div className="min-w-0 flex-1">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <span className="text-xs font-mono text-[#E5C158]">
+                          #{idx + 1}
+                        </span>
+                        <h4 className="text-sm sm:text-base font-semibold text-[#FAFAFA]">
+                          {topic.title}
+                        </h4>
+                        <span className="inline-flex items-center gap-1 rounded-full border border-[#26262B] bg-[#0E0E10] px-2 py-0.5 text-[11px] text-[#A1A1AA]">
+                          <Clock className="h-3 w-3 text-[#E5C158]" />~
+                          {topic.estimatedHours}h
+                        </span>
+                      </div>
+                      <p className="mt-1.5 text-xs sm:text-sm leading-relaxed text-[#A1A1AA]">
+                        {topic.summary}
+                      </p>
+                      <p className="mt-2 text-xs text-[#D4D4D8]">
+                        <strong className="text-[#E5C158]">
+                          Proof-of-Work Task:
+                        </strong>{" "}
+                        {topic.projectTask}
+                      </p>
+                    </div>
+
+                    {/* 3-State Status Selector */}
+                    <div className="flex shrink-0 flex-wrap gap-1.5">
+                      {(
+                        ["not_started", "in_progress", "completed"] as TopicStatus[]
+                      ).map((statusOption) => {
+                        const active = topic.status === statusOption;
+                        return (
+                          <button
+                            key={statusOption}
+                            type="button"
+                            onClick={() =>
+                              void handleTopicStatusChange(
+                                activeRoadmap.id,
+                                topic.id,
+                                statusOption
+                              )
+                            }
+                            className={`inline-flex items-center gap-1 rounded-lg border px-2.5 py-1.5 text-xs font-medium transition ${
+                              active
+                                ? STATUS_META[statusOption].badgeClass
+                                : "border-[#26262B] bg-[#0E0E10] text-[#71717A] hover:text-[#FAFAFA]"
+                            }`}
+                          >
+                            {statusOption === "completed" ? (
+                              <CheckCircle2 className="h-3.5 w-3.5" />
+                            ) : statusOption === "in_progress" ? (
+                              <Clock className="h-3.5 w-3.5" />
+                            ) : (
+                              <Circle className="h-3.5 w-3.5" />
+                            )}
+                            {STATUS_META[statusOption].label}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+
+                  <div className="mt-2 flex items-center justify-between text-[11px] text-[#71717A]">
+                    <span>Current status: {meta.label}</span>
+                    <span>
+                      Updated {new Date(topic.updatedAt).toLocaleDateString()}
+                    </span>
+                  </div>
+                </article>
+              );
+            })}
+          </div>
+        </section>
+      ) : (
+        <div className="rounded-2xl border border-dashed border-[#26262B] bg-[#0E0E10] p-8 text-center">
+          <Compass className="mx-auto h-8 w-8 text-[#E5C158]" />
+          <p className="mt-3 text-sm font-medium text-[#FAFAFA]">
+            No study roadmaps yet
+          </p>
+          <p className="mt-1 text-xs sm:text-sm text-[#A1A1AA]">
+            Enter a subject or target role above and click{" "}
+            <strong>Create Roadmap</strong> to start tracking your completed and
+            in-progress topics.
+          </p>
+        </div>
+      )}
+    </div>
+  );
+}
