@@ -341,6 +341,9 @@ export function RoadmapTrackerTab({
     }
 
     setExpandedTopicId(topic.id);
+    if (topic.status === "not_started") {
+      void handleTopicStatusChange(roadmap.id, topic.id, "in_progress");
+    }
     if (topic.lesson && !forceRegenerate) {
       return;
     }
@@ -366,7 +369,14 @@ export function RoadmapTrackerTab({
           ...rm,
           updatedAt: now,
           topics: rm.topics.map((t) =>
-            t.id === topic.id ? { ...t, lesson, updatedAt: now } : t
+            t.id === topic.id
+              ? {
+                  ...t,
+                  lesson,
+                  status: t.status === "not_started" ? "in_progress" : t.status,
+                  updatedAt: now,
+                }
+              : t
           ),
         };
       });
@@ -408,8 +418,10 @@ export function RoadmapTrackerTab({
   const inProgressCount =
     activeRoadmap?.topics.filter((t) => t.status === "in_progress").length ?? 0;
   const totalTopics = activeRoadmap?.topics.length ?? 0;
-  const progressPct =
+  const completedPct =
     totalTopics > 0 ? Math.round((completedCount / totalTopics) * 100) : 0;
+  const inProgressPct =
+    totalTopics > 0 ? Math.round((inProgressCount / totalTopics) * 100) : 0;
 
   return (
     <div className="space-y-6">
@@ -677,10 +689,16 @@ export function RoadmapTrackerTab({
             </button>
           </div>
 
-          <div className="mt-4 h-2.5 w-full overflow-hidden rounded-full border border-[#26262B] bg-[#141417]">
+          <div className="mt-4 flex h-2.5 w-full overflow-hidden rounded-full border border-[#26262B] bg-[#141417]">
             <div
-              className="h-full rounded-full bg-gradient-to-r from-[#F3D77A] via-[#D4AF37] to-emerald-400 transition-all duration-300"
-              style={{ width: `${progressPct}%` }}
+              className="h-full bg-emerald-400 transition-all duration-300"
+              style={{ width: `${completedPct}%` }}
+              title={`${completedCount} completed`}
+            />
+            <div
+              className="h-full bg-[#E5C158] transition-all duration-300"
+              style={{ width: `${inProgressPct}%` }}
+              title={`${inProgressCount} in progress`}
             />
           </div>
 
@@ -860,6 +878,15 @@ export function RoadmapTrackerTab({
                                     href={res.url}
                                     target="_blank"
                                     rel="noopener noreferrer"
+                                    onClick={() => {
+                                      if (topic.status === "not_started") {
+                                        void handleTopicStatusChange(
+                                          activeRoadmap.id,
+                                          topic.id,
+                                          "in_progress"
+                                        );
+                                      }
+                                    }}
                                     className="inline-flex items-center gap-1.5 rounded-lg border border-[#26262B] bg-[#141417] px-3 py-1.5 text-xs font-medium text-[#E5C158] transition hover:border-[#E5C158]/50"
                                   >
                                     {res.label}
@@ -868,19 +895,38 @@ export function RoadmapTrackerTab({
                                 ))}
                               </div>
 
-                              <button
-                                type="button"
-                                onClick={() =>
-                                  void handleStudyTopic(
-                                    activeRoadmap,
-                                    topic,
-                                    true
-                                  )
-                                }
-                                className="text-xs text-[#A1A1AA] underline-offset-4 hover:text-[#FAFAFA] hover:underline"
-                              >
-                                Regenerate with AI
-                              </button>
+                              <div className="flex flex-wrap items-center gap-3">
+                                {topic.status !== "completed" && (
+                                  <button
+                                    type="button"
+                                    onClick={() =>
+                                      void handleTopicStatusChange(
+                                        activeRoadmap.id,
+                                        topic.id,
+                                        "completed"
+                                      )
+                                    }
+                                    className="inline-flex items-center gap-1.5 rounded-lg border border-emerald-500/45 bg-emerald-950/50 px-3 py-1.5 text-xs font-semibold text-emerald-300 transition hover:bg-emerald-900/60"
+                                  >
+                                    <CheckCircle2 className="h-3.5 w-3.5" />
+                                    Mark Topic Completed
+                                  </button>
+                                )}
+
+                                <button
+                                  type="button"
+                                  onClick={() =>
+                                    void handleStudyTopic(
+                                      activeRoadmap,
+                                      topic,
+                                      true
+                                    )
+                                  }
+                                  className="text-xs text-[#A1A1AA] underline-offset-4 hover:text-[#FAFAFA] hover:underline"
+                                >
+                                  Regenerate with AI
+                                </button>
+                              </div>
                             </div>
                           )}
                         </>
