@@ -1,11 +1,16 @@
 "use client";
 
 import {
+  BookOpen,
   CheckCircle2,
+  ChevronDown,
+  ChevronUp,
   Circle,
   Clock,
+  Code2,
   Compass,
   ExternalLink,
+  Lightbulb,
   Loader2,
   LogIn,
   LogOut,
@@ -18,15 +23,22 @@ import {
 } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 import {
+  generateTopicLessonClient,
   generateUpskillingRoadmapClient,
   getSampleDemoRoadmap,
+  getSampleTopicLesson,
 } from "@/lib/client-gemini";
 import {
   loadRoadmapsLocally,
   saveRoadmapsLocally,
   type LocalAiConfig,
 } from "@/lib/local-vault";
-import type { StudentRoadmap, TopicStatus } from "@/lib/roadmap-store";
+import type {
+  RoadmapTopic,
+  StudentRoadmap,
+  TopicLesson,
+  TopicStatus,
+} from "@/lib/roadmap-store";
 import type { PublicStudent } from "@/lib/student-auth";
 
 interface RoadmapTrackerTabProps {
@@ -71,6 +83,9 @@ export function RoadmapTrackerTab({
 
   const [roadmaps, setRoadmaps] = useState<StudentRoadmap[]>([]);
   const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [expandedTopicId, setExpandedTopicId] = useState<string | null>(null);
+  const [loadingLessonId, setLoadingLessonId] = useState<string | null>(null);
+  const [lessonError, setLessonError] = useState<string | null>(null);
 
   const [subjectInput, setSubjectInput] = useState("");
   const [skillsInput, setSkillsInput] = useState(suggestedSkills.join(", "));
@@ -309,6 +324,77 @@ export function RoadmapTrackerTab({
       await fetch(`/api/roadmap/progress?id=${encodeURIComponent(roadmapId)}`, {
         method: "DELETE",
       });
+    }
+  };
+
+  const handleStudyTopic = async (
+    roadmap: StudentRoadmap,
+    topic: RoadmapTopic,
+    forceRegenerate = false
+  ) => {
+    setLessonError(null);
+    if (!forceRegenerate && expandedTopicId === topic.id) {
+      setExpandedTopicId(null);
+      return;
+    }
+
+    setExpandedTopicId(topic.id);
+    if (topic.lesson && !forceRegenerate) {
+      return;
+    }
+
+    const hasAi =
+      aiConfig.provider === "ollama" || aiConfig.geminiKey.trim().length > 0;
+    setLoadingLessonId(topic.id);
+
+    try {
+      const lesson: TopicLesson = hasAi
+        ? await generateTopicLessonClient(
+            roadmap.subject,
+            topic.title,
+            topic.summary,
+            aiConfig
+          )
+        : getSampleTopicLesson(roadmap.subject, topic.title, topic.summary);
+
+      const now = new Date().toISOString();
+      const updatedList = roadmaps.map((rm) => {
+        if (rm.id !== roadmap.id) return rm;
+        return {
+          ...rm,
+          updatedAt: now,
+          topics: rm.topics.map((t) =>
+            t.id === topic.id ? { ...t, lesson, updatedAt: now } : t
+          ),
+        };
+      });
+
+      setRoadmaps(updatedList);
+      await saveRoadmapsLocally(updatedList);
+
+      if (student) {
+        await fetch("/api/roadmap/progress", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            roadmapId: roadmap.id,
+            topicId: topic.id,
+            lesson,
+          }),
+        });
+      }
+    } catch (err) {
+      const msg =
+        err instanceof Error ? err.message : "Failed to load topic explanation.";
+      if (msg === "GEMINI_KEY_MISSING") {
+        onRequireAiKey(
+          "Enter your Gemini API key for custom AI explanations & real-life examples."
+        );
+      } else {
+        setLessonError(msg);
+      }
+    } finally {
+      setLoadingLessonId(null);
     }
   };
 
@@ -600,25 +686,37 @@ export function RoadmapTrackerTab({
           <div className="mt-5 space-y-3">
             {activeRoadmap.topics.map((topic, idx) => {
               const meta = STATUS_META[topic.status];
+              const isExpanded = expandedTopicId === topic.id;
+              const isLoadingLesson = loadingLessonId === topic.id;
               return (
                 <article
                   key={topic.id}
-                  className="rounded-xl border border-[#26262B] bg-[#141417] p-4 transition hover:border-[#E5C158]/35"
+                  className={`rounded-xl border bg-[#141417] p-4 transition ${
+                    isExpanded
+                      ? "border-[#E5C158]/55 shadow-lg shadow-black/30"
+                      : "border-[#26262B] hover:border-[#E5C158]/35"
+                  }`}
                 >
                   <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-start">
                     <div className="min-w-0 flex-1">
-                      <div className="flex flex-wrap items-center gap-2">
+                      <button
+                        type="button"
+                        onClick={() =>
+                          void handleStudyTopic(activeRoadmap, topic)
+                        }
+                        className="group flex w-full flex-wrap items-center gap-2 text-left"
+                      >
                         <span className="text-xs font-mono text-[#E5C158]">
                           #{idx + 1}
                         </span>
-                        <h4 className="text-sm sm:text-base font-semibold text-[#FAFAFA]">
+                        <h4 className="text-sm sm:text-base font-semibold text-[#FAFAFA] transition group-hover:text-[#F3D77A]">
                           {topic.title}
                         </h4>
                         <span className="inline-flex items-center gap-1 rounded-full border border-[#26262B] bg-[#0E0E10] px-2 py-0.5 text-[11px] text-[#A1A1AA]">
                           <Clock className="h-3 w-3 text-[#E5C158]" />~
                           {topic.estimatedHours}h
                         </span>
-                      </div>
+                      </button>
                       <p className="mt-1.5 text-xs sm:text-sm leading-relaxed text-[#A1A1AA]">
                         {topic.summary}
                       </p>
@@ -667,12 +765,126 @@ export function RoadmapTrackerTab({
                     </div>
                   </div>
 
-                  <div className="mt-2 flex items-center justify-between text-[11px] text-[#71717A]">
-                    <span>Current status: {meta.label}</span>
+                  <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-[#26262B]/70 pt-2.5 text-[11px] text-[#71717A]">
+                    <div className="flex items-center gap-3">
+                      <button
+                        type="button"
+                        onClick={() =>
+                          void handleStudyTopic(activeRoadmap, topic)
+                        }
+                        className="inline-flex items-center gap-1.5 rounded-lg border border-[#E5C158]/35 bg-[#0E0E10] px-2.5 py-1 text-xs font-medium text-[#E5C158] transition hover:border-[#E5C158]"
+                      >
+                        <BookOpen className="h-3.5 w-3.5" />
+                        {isExpanded
+                          ? "Hide Explanation"
+                          : "Study & Real-Life Examples"}
+                        {isExpanded ? (
+                          <ChevronUp className="h-3.5 w-3.5" />
+                        ) : (
+                          <ChevronDown className="h-3.5 w-3.5" />
+                        )}
+                      </button>
+                      <span>Status: {meta.label}</span>
+                    </div>
                     <span>
                       Updated {new Date(topic.updatedAt).toLocaleDateString()}
                     </span>
                   </div>
+
+                  {/* Expanded Interactive Lesson & Real-Life Examples */}
+                  {isExpanded && (
+                    <div className="mt-4 space-y-4 rounded-xl border border-[#26262B] bg-[#0E0E10] p-4 sm:p-5">
+                      {isLoadingLesson ? (
+                        <div className="flex items-center gap-2.5 py-4 text-sm text-[#E5C158]">
+                          <Loader2 className="h-4 w-4 animate-spin" />
+                          <span>
+                            Generating detailed explanation &amp; real-life
+                            examples...
+                          </span>
+                        </div>
+                      ) : lessonError ? (
+                        <p className="text-xs text-rose-300">{lessonError}</p>
+                      ) : topic.lesson ? (
+                        <>
+                          <div>
+                            <h5 className="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-[#E5C158]">
+                              <BookOpen className="h-3.5 w-3.5" />
+                              Concept Explanation
+                            </h5>
+                            <p className="mt-1.5 text-xs sm:text-sm leading-relaxed text-[#D4D4D8]">
+                              {topic.lesson.overview}
+                            </p>
+                          </div>
+
+                          <div className="rounded-xl border border-[#E5C158]/25 bg-[#141417] p-3.5">
+                            <h5 className="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-[#F3D77A]">
+                              <Lightbulb className="h-3.5 w-3.5" />
+                              Real-Life Example
+                            </h5>
+                            <p className="mt-1.5 text-xs sm:text-sm leading-relaxed text-[#FAFAFA]">
+                              {topic.lesson.realLifeExample}
+                            </p>
+                          </div>
+
+                          <div>
+                            <h5 className="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-[#A1A1AA]">
+                              <Code2 className="h-3.5 w-3.5 text-[#E5C158]" />
+                              Practical Code / Workflow
+                            </h5>
+                            <pre className="mt-1.5 overflow-x-auto whitespace-pre-wrap rounded-xl border border-[#26262B] bg-[#050505] p-3 font-mono text-xs leading-relaxed text-[#E4E4E7]">
+                              {topic.lesson.practicalExample}
+                            </pre>
+                          </div>
+
+                          {topic.lesson.keyTakeaways.length > 0 && (
+                            <div>
+                              <h5 className="text-xs font-semibold uppercase tracking-wider text-[#A1A1AA]">
+                                Key Takeaways
+                              </h5>
+                              <ul className="mt-1.5 list-disc space-y-1 pl-5 text-xs sm:text-sm text-[#D4D4D8]">
+                                {topic.lesson.keyTakeaways.map((tip, i) => (
+                                  <li key={i}>{tip}</li>
+                                ))}
+                              </ul>
+                            </div>
+                          )}
+
+                          {topic.lesson.resources.length > 0 && (
+                            <div className="flex flex-wrap items-center justify-between gap-3 border-t border-[#26262B] pt-3">
+                              <div className="flex flex-wrap gap-2">
+                                {topic.lesson.resources.map((res, i) => (
+                                  <a
+                                    key={i}
+                                    href={res.url}
+                                    target="_blank"
+                                    rel="noopener noreferrer"
+                                    className="inline-flex items-center gap-1.5 rounded-lg border border-[#26262B] bg-[#141417] px-3 py-1.5 text-xs font-medium text-[#E5C158] transition hover:border-[#E5C158]/50"
+                                  >
+                                    {res.label}
+                                    <ExternalLink className="h-3 w-3" />
+                                  </a>
+                                ))}
+                              </div>
+
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  void handleStudyTopic(
+                                    activeRoadmap,
+                                    topic,
+                                    true
+                                  )
+                                }
+                                className="text-xs text-[#A1A1AA] underline-offset-4 hover:text-[#FAFAFA] hover:underline"
+                              >
+                                Regenerate with AI
+                              </button>
+                            </div>
+                          )}
+                        </>
+                      ) : null}
+                    </div>
+                  )}
                 </article>
               );
             })}

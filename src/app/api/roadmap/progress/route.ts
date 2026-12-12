@@ -3,6 +3,7 @@ import {
   getStudentRoadmaps,
   saveStudentRoadmaps,
   type StudentRoadmap,
+  type TopicLesson,
   type TopicStatus,
 } from "@/lib/roadmap-store";
 import { getStudentFromRequest } from "@/lib/student-auth";
@@ -28,6 +29,7 @@ export async function POST(req: NextRequest) {
       roadmapId?: string;
       topicId?: string;
       status?: TopicStatus;
+      lesson?: TopicLesson;
     };
 
     const existing = await getStudentRoadmaps(student.id);
@@ -43,8 +45,8 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ roadmaps: updated });
     }
 
-    // Case 2: Update a single topic's status
-    if (body.roadmapId && body.topicId && body.status) {
+    // Case 2: Update a single topic's status or cached lesson
+    if (body.roadmapId && body.topicId && (body.status || body.lesson)) {
       const now = new Date().toISOString();
       const updatedList = existing.map((rm) => {
         if (rm.id !== body.roadmapId) return rm;
@@ -53,7 +55,12 @@ export async function POST(req: NextRequest) {
           updatedAt: now,
           topics: rm.topics.map((t) =>
             t.id === body.topicId
-              ? { ...t, status: body.status!, updatedAt: now }
+              ? {
+                  ...t,
+                  ...(body.status ? { status: body.status } : {}),
+                  ...(body.lesson ? { lesson: body.lesson } : {}),
+                  updatedAt: now,
+                }
               : t
           ),
         };

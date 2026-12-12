@@ -4,7 +4,7 @@ import type {
 } from "@/lib/client-gmail";
 import { cleanIncomingMessage } from "@/lib/client-parser";
 import type { LocalAiConfig } from "@/lib/local-vault";
-import type { StudentRoadmap } from "@/lib/roadmap-store";
+import type { StudentRoadmap, TopicLesson } from "@/lib/roadmap-store";
 import type { AnalysisResult } from "@/types/analysis";
 import type {
   ApplyQueueBundle,
@@ -754,6 +754,93 @@ export function getSampleDemoRoadmap(
         projectTask: "Deploy live on Vercel and add 2 quantified resume bullets.",
         status: "not_started",
         updatedAt: now,
+      },
+    ],
+  };
+}
+
+export async function generateTopicLessonClient(
+  subject: string,
+  topicTitle: string,
+  topicSummary: string,
+  config: LocalAiConfig
+): Promise<TopicLesson> {
+  const prompt = `Explain this study topic clearly for a student preparing for tech roles:
+Subject / Role: ${subject}
+Topic: ${topicTitle}
+Context: ${topicSummary}
+
+Return strict JSON matching:
+{
+  "overview": "3-5 clear sentences explaining how this concept works in plain English.",
+  "realLifeExample": "A relatable everyday real-life analogy/example (e.g., restaurant kitchen, traffic light, library catalog) mapped directly to the technical concept.",
+  "practicalExample": "A concise code snippet or step-by-step real engineering workflow showing it in action.",
+  "keyTakeaways": ["3 concise bullet points / interview tips"],
+  "resources": [
+    { "label": "Official Docs or Guide Name", "url": "https://..." }
+  ]
+}
+Only include real, well-known documentation URLs (like react.dev, developer.mozilla.org, roadmap.sh, nodejs.org, docs.python.org, kubernetes.io, or https://ai-roadmapper.vercel.app).`;
+
+  const schema = {
+    type: "OBJECT",
+    properties: {
+      overview: { type: "STRING" },
+      realLifeExample: { type: "STRING" },
+      practicalExample: { type: "STRING" },
+      keyTakeaways: { type: "ARRAY", items: { type: "STRING" } },
+      resources: {
+        type: "ARRAY",
+        items: {
+          type: "OBJECT",
+          properties: {
+            label: { type: "STRING" },
+            url: { type: "STRING" },
+          },
+          required: ["label", "url"],
+        },
+      },
+    },
+    required: [
+      "overview",
+      "realLifeExample",
+      "practicalExample",
+      "keyTakeaways",
+      "resources",
+    ],
+  };
+
+  return callDirectAiJson<TopicLesson>(
+    config,
+    "You are an expert computer science mentor. Explain concepts clearly with memorable real-life examples and practical snippets.",
+    prompt,
+    schema
+  );
+}
+
+export function getSampleTopicLesson(
+  subject: string,
+  topicTitle: string,
+  topicSummary: string
+): TopicLesson {
+  const query = encodeURIComponent(`${subject} ${topicTitle}`);
+  return {
+    overview: `${topicTitle} is a core building block in ${subject}. ${topicSummary} Understanding how data flows and how errors or edge cases are handled here will directly strengthen both your projects and technical interviews.`,
+    realLifeExample: `Think of ${topicTitle} like a well-organized restaurant kitchen: instead of every chef guessing what customers ordered, there is a clear order ticket (input), a dedicated station that processes it predictably (logic), and a plated dish returned to the table (output).`,
+    practicalExample: `// Practical checklist for ${topicTitle}\n1. Define clear inputs & expected output types.\n2. Handle loading, empty, and error states explicitly.\n3. Verify with a small working demo and push to GitHub.`,
+    keyTakeaways: [
+      `Break ${topicTitle} into small, testable pieces before scaling.`,
+      "Always handle failure/edge cases so the UI or API stays predictable.",
+      "Document what you built with one measurable outcome for your resume.",
+    ],
+    resources: [
+      {
+        label: "Explore Interactive Roadmap (ai-roadmapper)",
+        url: `https://ai-roadmapper.vercel.app?role=${encodeURIComponent(subject)}`,
+      },
+      {
+        label: `MDN / Web Search: ${topicTitle}`,
+        url: `https://www.google.com/search?q=${query}`,
       },
     ],
   };

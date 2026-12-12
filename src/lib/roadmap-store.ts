@@ -3,6 +3,14 @@ import path from "node:path";
 
 export type TopicStatus = "not_started" | "in_progress" | "completed";
 
+export interface TopicLesson {
+  overview: string;
+  realLifeExample: string;
+  practicalExample: string;
+  keyTakeaways: string[];
+  resources: Array<{ label: string; url: string }>;
+}
+
 export interface RoadmapTopic {
   id: string;
   title: string;
@@ -11,6 +19,7 @@ export interface RoadmapTopic {
   projectTask: string;
   status: TopicStatus;
   updatedAt: string;
+  lesson?: TopicLesson;
 }
 
 export interface StudentRoadmap {
