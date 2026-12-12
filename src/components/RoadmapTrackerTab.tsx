@@ -44,6 +44,7 @@ import type { PublicStudent } from "@/lib/student-auth";
 interface RoadmapTrackerTabProps {
   resumeText: string;
   aiConfig: LocalAiConfig;
+  suggestedRole?: string;
   suggestedSkills?: string[];
   onRequireAiKey: (reason: string) => void;
 }
@@ -69,6 +70,7 @@ const STATUS_META: Record<
 export function RoadmapTrackerTab({
   resumeText,
   aiConfig,
+  suggestedRole = "",
   suggestedSkills = [],
   onRequireAiKey,
 }: RoadmapTrackerTabProps) {
@@ -87,7 +89,7 @@ export function RoadmapTrackerTab({
   const [loadingLessonId, setLoadingLessonId] = useState<string | null>(null);
   const [lessonError, setLessonError] = useState<string | null>(null);
 
-  const [subjectInput, setSubjectInput] = useState("");
+  const [subjectInput, setSubjectInput] = useState(suggestedRole);
   const [skillsInput, setSkillsInput] = useState(suggestedSkills.join(", "));
   const [isGenerating, setIsGenerating] = useState(false);
   const [genError, setGenError] = useState<string | null>(null);

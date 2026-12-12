@@ -1114,6 +1114,9 @@ export function MailVetWorkspace() {
               <RoadmapTrackerTab
                 resumeText={resumeText}
                 aiConfig={aiConfig}
+                suggestedRole={
+                  result?.detailed_breakdown.opportunity_topic ?? ""
+                }
                 suggestedSkills={
                   result?.eligibility_assessment.missing_qualifications ?? []
                 }
@@ -1239,9 +1242,11 @@ export function MailVetWorkspace() {
                 Gap-Year &amp; Roadmap
               </div>
               <p className="mt-2.5 text-sm sm:text-[15px] leading-relaxed text-[#A1A1AA]">
-                {resumeQuickStats?.likelyGap
-                  ? `Detected graduation ${resumeQuickStats.latestYear} with no active role. Prioritize skill-first roles and ship verifiable proof-of-work.`
-                  : "Turn missing JD requirements into a structured learning & project roadmap."}
+                {result?.eligibility_assessment.missing_qualifications?.length
+                  ? `Turn your ${result.eligibility_assessment.missing_qualifications.length} missing JD requirements into a structured learning & project roadmap.`
+                  : resumeQuickStats?.likelyGap
+                    ? `Detected graduation ${resumeQuickStats.latestYear} with no active role. Prioritize skill-first roles and ship verifiable proof-of-work.`
+                    : "Turn missing JD requirements into a structured learning & project roadmap."}
               </p>
               <button
                 type="button"
