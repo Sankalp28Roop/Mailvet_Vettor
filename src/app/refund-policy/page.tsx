@@ -51,9 +51,12 @@ export default function RefundPolicyPage() {
           <li>Verified prolonged technical outage preventing service access.</li>
         </ul>
         <p>
-          To request a refund, email us via the Contact Us page with your{" "}
-          <strong>Razorpay Payment ID</strong> and registered email. Approved
-          refunds are processed within <strong>5–7 business days</strong> to the
+          To request a refund, email us at{" "}
+          <strong className="text-[#E5C158]">
+            iitsprojectsankalp@gmail.com
+          </strong>{" "}
+          with your registered email and transaction details. Approved refunds
+          are processed within <strong>5–7 business days</strong> to the
           original payment method.
         </p>
       </section>

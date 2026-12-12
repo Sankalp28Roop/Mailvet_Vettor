@@ -30,11 +30,14 @@ export default function ContactPage() {
             <Mail className="h-4 w-4 text-[#E5C158]" />
             Support Email
           </div>
-          <p className="mt-2 font-mono text-sm text-[#E5C158]">
-            your-support-email@gmail.com
-          </p>
-          <p className="mt-0.5 text-xs text-[#A1A1AA]">
-            Include your Razorpay Payment ID for billing/refund queries.
+          <a
+            href="mailto:iitsprojectsankalp@gmail.com"
+            className="mt-2 inline-block font-mono text-sm text-[#E5C158] underline decoration-[#E5C158]/40 underline-offset-4 hover:text-[#F3D77A]"
+          >
+            iitsprojectsankalp@gmail.com
+          </a>
+          <p className="mt-1 text-xs text-[#A1A1AA]">
+            For setup, roadmap, or billing support, email us directly.
           </p>
         </div>
 
@@ -43,7 +46,7 @@ export default function ContactPage() {
             <MapPin className="h-4 w-4 text-[#E5C158]" />
             Operating Location
           </div>
-          <p className="mt-2 text-sm text-[#FAFAFA]">Patna, Bihar, India</p>
+          <p className="mt-2 text-sm text-[#FAFAFA]">Ranchi, Jharkhand, India</p>
         </div>
 
         <div className="rounded-xl border border-[#26262B] bg-[#141417] p-5">
