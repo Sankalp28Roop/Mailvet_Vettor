@@ -149,33 +149,50 @@ export function RoadmapTrackerTab({
           password,
         }),
       });
-      const data = (await res.json()) as {
-        student?: PublicStudent;
-        error?: string;
-      };
+      let data: { student?: PublicStudent; error?: string } = {};
+      try {
+        data = (await res.json()) as {
+          student?: PublicStudent;
+          error?: string;
+        };
+      } catch {
+        setAuthError(
+          `Server returned status ${res.status}. Please refresh and try again.`
+        );
+        return;
+      }
+
       if (!res.ok || !data.student) {
-        setAuthError(data.error || "Authentication failed.");
+        setAuthError(data.error || `Authentication failed (${res.status}).`);
         return;
       }
       setStudent(data.student);
       setPassword("");
 
       // Sync any locally created roadmaps up to the newly signed-in account
-      const localExisting = await loadRoadmapsLocally();
-      await fetchAccountRoadmaps();
-      if (localExisting.length > 0 && authMode === "register") {
-        for (const rm of localExisting) {
-          await fetch("/api/roadmap/progress", {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ roadmap: rm }),
-          });
-        }
+      try {
+        const localExisting = await loadRoadmapsLocally();
         await fetchAccountRoadmaps();
+        if (localExisting.length > 0 && authMode === "register") {
+          for (const rm of localExisting) {
+            await fetch("/api/roadmap/progress", {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({ roadmap: rm }),
+            });
+          }
+          await fetchAccountRoadmaps();
+        }
+      } catch {
+        // Keep local IndexedDB roadmaps if post-login sync fails
       }
       flashNotice(`Signed in as ${data.student.email} — progress synced.`);
-    } catch {
-      setAuthError("Network error while signing in.");
+    } catch (err) {
+      setAuthError(
+        err instanceof Error && err.message
+          ? `Connection error: ${err.message}`
+          : "Network error while signing in. Please check your connection and try again."
+      );
     } finally {
       setAuthSubmitting(false);
     }
