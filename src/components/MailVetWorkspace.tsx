@@ -11,6 +11,7 @@ import {
   Eraser,
   ExternalLink,
   FlaskConical,
+  Loader2,
   Mail,
   MailCheck,
   PanelRightClose,
@@ -80,6 +81,12 @@ export function MailVetWorkspace() {
   const [activeTab, setActiveTab] = useState<WorkspaceTab>("analyst");
   const [rightRailOpen, setRightRailOpen] = useState(true);
   const [mobileVaultOpen, setMobileVaultOpen] = useState(false);
+  const [openingRoadmapper, setOpeningRoadmapper] = useState(false);
+
+  const handleOpenRoadmapperClick = () => {
+    setOpeningRoadmapper(true);
+    setTimeout(() => setOpeningRoadmapper(false), 1800);
+  };
 
   const [resumeMode, setResumeMode] = useState<"file" | "text">("file");
   const [resumeFileName, setResumeFileName] = useState<string | null>(null);
@@ -1226,11 +1233,21 @@ export function MailVetWorkspace() {
                 href="https://ai-roadmapper.vercel.app"
                 target="_blank"
                 rel="noopener noreferrer"
+                onClick={handleOpenRoadmapperClick}
                 className="mt-4 inline-flex w-full items-center justify-center gap-2 rounded-xl border border-[#E5C158]/50 bg-[#18181B] px-3.5 py-2.5 text-sm font-semibold text-[#E5C158] transition hover:border-[#E5C158]"
               >
-                <Rocket className="h-4 w-4" />
-                Open ai-roadmapper
-                <ExternalLink className="h-4 w-4" />
+                {openingRoadmapper ? (
+                  <>
+                    <Loader2 className="h-4 w-4 animate-spin" />
+                    Opening ai-roadmapper...
+                  </>
+                ) : (
+                  <>
+                    <Rocket className="h-4 w-4" />
+                    Open ai-roadmapper
+                    <ExternalLink className="h-4 w-4" />
+                  </>
+                )}
               </a>
             </div>
           </aside>
@@ -1394,11 +1411,21 @@ export function MailVetWorkspace() {
                   href="https://ai-roadmapper.vercel.app"
                   target="_blank"
                   rel="noopener noreferrer"
+                  onClick={handleOpenRoadmapperClick}
                   className="mt-3 inline-flex w-full items-center justify-center gap-2 rounded-xl border border-[#E5C158]/50 bg-[#18181B] px-3 py-2 text-xs sm:text-sm font-semibold text-[#E5C158] transition hover:border-[#E5C158]"
                 >
-                  <Rocket className="h-4 w-4" />
-                  Open ai-roadmapper
-                  <ExternalLink className="h-3.5 w-3.5" />
+                  {openingRoadmapper ? (
+                    <>
+                      <Loader2 className="h-4 w-4 animate-spin" />
+                      Opening ai-roadmapper...
+                    </>
+                  ) : (
+                    <>
+                      <Rocket className="h-4 w-4" />
+                      Open ai-roadmapper
+                      <ExternalLink className="h-3.5 w-3.5" />
+                    </>
+                  )}
                 </a>
               </div>
 

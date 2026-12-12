@@ -43,6 +43,14 @@ export default function RootLayout({
       lang="en"
       className={`${geistSans.variable} ${geistMono.variable} dark h-full antialiased`}
     >
+      <head>
+        <link rel="dns-prefetch" href="https://ai-roadmapper.vercel.app" />
+        <link
+          rel="preconnect"
+          href="https://ai-roadmapper.vercel.app"
+          crossOrigin="anonymous"
+        />
+      </head>
       <body className="min-h-full flex flex-col bg-[#050505] text-[#FAFAFA] selection:bg-[#E5C158]/25 selection:text-[#FAFAFA]">
         <LaunchSplash />
         {children}
