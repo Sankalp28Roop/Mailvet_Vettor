@@ -58,15 +58,42 @@ export default function PrivacyPolicyPage() {
 
       <section className="space-y-2">
         <h2 className="text-lg font-semibold text-[#FAFAFA]">
-          4. Deleting Your Data Anytime
+          4. Children&apos;s Data &amp; Age Verification (India DPDP Act, Section 9)
         </h2>
         <p>
-          You remain in complete control of your local vault. Click{" "}
-          <strong className="text-[#E5C158]">Wipe All Local Data</strong> in the
-          MailVet workspace at any time to immediately erase your saved resume,
-          photograph, signature, analysis history, and API keys from{" "}
-          <code>sessionStorage</code>, <code>localStorage</code>, and{" "}
-          <code>IndexedDB</code>.
+          Student account registration requires Date of Birth verification. For
+          users under 18, MailVet does <strong>not</strong> create an account
+          until verifiable parental consent is completed by a parent or legal
+          guardian (storing <code>parent_consent</code>,{" "}
+          <code>parent_email</code>, and <code>consent_timestamp</code>).
+          MailVet <strong>never</strong> enables tracking, targeted ads, or
+          behavioral monitoring for users under 18.
+        </p>
+      </section>
+
+      <section className="space-y-2">
+        <h2 className="text-lg font-semibold text-[#FAFAFA]">
+          5. Self-Hosted Fonts &amp; Zero Session Replay (GDPR / CIPA)
+        </h2>
+        <p>
+          All fonts are self-hosted locally at build time (zero requests to{" "}
+          <code>fonts.googleapis.com</code>). MailVet does not use Hotjar,
+          Microsoft Clarity, FullStory, PostHog, or any keystroke/session-replay
+          trackers.
+        </p>
+      </section>
+
+      <section className="space-y-2">
+        <h2 className="text-lg font-semibold text-[#FAFAFA]">
+          6. Deleting or Exporting Your Data (GDPR Rights)
+        </h2>
+        <p>
+          Click <strong className="text-[#E5C158]">Wipe All Local Data</strong>{" "}
+          in the workspace to erase all browser-stored resumes, photos,
+          signatures, and keys. Signed-in students can also click{" "}
+          <strong>Download My Data</strong> (JSON export) or{" "}
+          <strong>Delete My Account</strong> in the Upskilling Roadmap tab to
+          permanently erase their account and roadmap records.
         </p>
       </section>
     </LegalPageShell>

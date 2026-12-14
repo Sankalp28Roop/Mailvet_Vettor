@@ -48,6 +48,12 @@ export default function Home() {
               Privacy Policy
             </Link>
             <Link
+              href="/cookies"
+              className="transition hover:text-[#E5C158]"
+            >
+              Cookie Policy
+            </Link>
+            <Link
               href="/terms"
               className="transition hover:text-[#E5C158]"
             >

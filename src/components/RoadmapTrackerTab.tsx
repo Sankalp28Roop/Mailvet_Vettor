@@ -9,6 +9,7 @@ import {
   Clock,
   Code2,
   Compass,
+  Download,
   ExternalLink,
   Lightbulb,
   Loader2,
@@ -28,11 +29,13 @@ import {
   getSampleDemoRoadmap,
   getSampleTopicLesson,
 } from "@/lib/client-gemini";
+import { isMinor } from "@/lib/compliance";
 import {
   loadRoadmapsLocally,
   saveRoadmapsLocally,
   type LocalAiConfig,
 } from "@/lib/local-vault";
+import { lockMinorTracking } from "@/lib/privacy-consent";
 import type {
   RoadmapTopic,
   StudentRoadmap,
@@ -93,6 +96,16 @@ export function RoadmapTrackerTab({
   const [password, setPassword] = useState("");
   const [dateOfBirth, setDateOfBirth] = useState("");
   const [marketingOptIn, setMarketingOptIn] = useState(false);
+  const [parentName, setParentName] = useState("");
+  const [parentEmail, setParentEmail] = useState("");
+  const [parentPhone, setParentPhone] = useState("");
+  const [pendingConsentMsg, setPendingConsentMsg] = useState<string | null>(
+    null
+  );
+  const [pendingConsentUrl, setPendingConsentUrl] = useState<string | null>(
+    null
+  );
+  const [deletingAccount, setDeletingAccount] = useState(false);
   const [authError, setAuthError] = useState<string | null>(null);
   const [authSubmitting, setAuthSubmitting] = useState(false);
 
@@ -167,27 +180,31 @@ export function RoadmapTrackerTab({
     };
   }, [fetchAccountRoadmaps]);
 
+  const minorDetected = Boolean(dateOfBirth && isMinor(dateOfBirth));
+
   const handleAuthSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setAuthError(null);
+    setPendingConsentMsg(null);
+    setPendingConsentUrl(null);
 
     if (authMode === "register") {
       if (!dateOfBirth) {
-        setAuthError("Please enter your Date of Birth for 18+ age verification.");
+        setAuthError("Please enter your Date of Birth for age verification.");
         return;
       }
-      const dob = new Date(`${dateOfBirth}T00:00:00Z`);
-      const today = new Date();
-      let age = today.getUTCFullYear() - dob.getUTCFullYear();
-      const mDiff = today.getUTCMonth() - dob.getUTCMonth();
-      if (mDiff < 0 || (mDiff === 0 && today.getUTCDate() < dob.getUTCDate())) {
-        age -= 1;
-      }
-      if (Number.isNaN(age) || age < 18) {
-        setAuthError(
-          "Under India's DPDP Act (Section 9), users under 18 require verifiable parental consent and cannot self-register."
-        );
-        return;
+      if (isMinor(dateOfBirth)) {
+        lockMinorTracking();
+        if (
+          !parentName.trim() ||
+          !parentEmail.trim().includes("@") ||
+          parentPhone.trim().length < 7
+        ) {
+          setAuthError(
+            "You need verifiable parental consent to continue. Please fill in your Parent/Guardian Name, Email, and Phone."
+          );
+          return;
+        }
       }
     }
 
@@ -201,19 +218,39 @@ export function RoadmapTrackerTab({
           email,
           name,
           password,
-          ...(authMode === "register" ? { dateOfBirth, marketingOptIn } : {}),
+          ...(authMode === "register"
+            ? {
+                dateOfBirth,
+                marketingOptIn: minorDetected ? false : marketingOptIn,
+                ...(minorDetected
+                  ? { parentName, parentEmail, parentPhone }
+                  : {}),
+              }
+            : {}),
         }),
       });
-      let data: { student?: PublicStudent; error?: string } = {};
+      let data: {
+        student?: PublicStudent;
+        pendingParentalConsent?: boolean;
+        consentUrl?: string;
+        message?: string;
+        error?: string;
+      } = {};
       try {
-        data = (await res.json()) as {
-          student?: PublicStudent;
-          error?: string;
-        };
+        data = (await res.json()) as typeof data;
       } catch {
         setAuthError(
           `Server returned status ${res.status}. Please refresh and try again.`
         );
+        return;
+      }
+
+      if (res.status === 202 && data.pendingParentalConsent) {
+        setPendingConsentMsg(
+          data.message ||
+            "Parental consent request created. Please have your parent approve."
+        );
+        setPendingConsentUrl(data.consentUrl ?? null);
         return;
       }
 
@@ -261,6 +298,51 @@ export function RoadmapTrackerTab({
     });
     setStudent(null);
     flashNotice("Signed out. Local copy remains in your browser.");
+  };
+
+  const handleDownloadMyData = async () => {
+    try {
+      const res = await fetch("/api/roadmap/account", { cache: "no-store" });
+      if (!res.ok) return;
+      const jsonText = await res.text();
+      const blob = new Blob([jsonText], { type: "application/json" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = `mailvet-my-data-${new Date().toISOString().slice(0, 10)}.json`;
+      a.click();
+      URL.revokeObjectURL(url);
+      flashNotice("Downloaded your account & roadmap data as JSON.");
+    } catch {
+      setAuthError("Failed to export your data.");
+    }
+  };
+
+  const handleDeleteAccount = async () => {
+    if (
+      !window.confirm(
+        "Permanently delete your student account and saved roadmap progress from MailVet?"
+      )
+    ) {
+      return;
+    }
+    setDeletingAccount(true);
+    try {
+      const res = await fetch("/api/roadmap/account", { method: "DELETE" });
+      if (!res.ok) {
+        setAuthError("Could not delete account.");
+        return;
+      }
+      setStudent(null);
+      setRoadmaps([]);
+      setSelectedId(null);
+      await saveRoadmapsLocally([]);
+      flashNotice("Your account and roadmap data have been permanently deleted.");
+    } catch {
+      setAuthError("Network error deleting account.");
+    } finally {
+      setDeletingAccount(false);
+    }
   };
 
   const handleGenerateRoadmap = async (e: React.FormEvent) => {
@@ -606,14 +688,33 @@ export function RoadmapTrackerTab({
           </div>
 
           {student && (
-            <button
-              type="button"
-              onClick={() => void handleLogout()}
-              className="inline-flex shrink-0 items-center justify-center gap-1.5 rounded-xl border border-[#26262B] bg-[#16161A] px-4 py-2 text-xs sm:text-sm font-medium text-[#FAFAFA] transition hover:border-rose-500/40 hover:text-rose-300"
-            >
-              <LogOut className="h-4 w-4" />
-              Sign Out
-            </button>
+            <div className="flex flex-wrap items-center gap-2">
+              <button
+                type="button"
+                onClick={() => void handleDownloadMyData()}
+                className="inline-flex shrink-0 items-center justify-center gap-1.5 rounded-xl border border-[#26262B] bg-[#16161A] px-3.5 py-2 text-xs font-medium text-[#FAFAFA] transition hover:border-[#E5C158]/40"
+              >
+                <Download className="h-3.5 w-3.5 text-[#E5C158]" />
+                Download My Data
+              </button>
+              <button
+                type="button"
+                disabled={deletingAccount}
+                onClick={() => void handleDeleteAccount()}
+                className="inline-flex shrink-0 items-center justify-center gap-1.5 rounded-xl border border-rose-500/35 bg-rose-950/30 px-3.5 py-2 text-xs font-medium text-rose-300 transition hover:bg-rose-950/50 disabled:opacity-60"
+              >
+                <Trash2 className="h-3.5 w-3.5" />
+                Delete My Account
+              </button>
+              <button
+                type="button"
+                onClick={() => void handleLogout()}
+                className="inline-flex shrink-0 items-center justify-center gap-1.5 rounded-xl border border-[#26262B] bg-[#16161A] px-3.5 py-2 text-xs font-medium text-[#FAFAFA] transition hover:border-[#3F3F46]"
+              >
+                <LogOut className="h-3.5 w-3.5" />
+                Sign Out
+              </button>
+            </div>
           )}
         </div>
 
@@ -712,7 +813,47 @@ export function RoadmapTrackerTab({
               </button>
             </div>
 
-            {authMode === "register" && (
+            {authMode === "register" && minorDetected && (
+              <div className="space-y-3 rounded-xl border border-[#E5C158]/40 bg-[#141417] p-4">
+                <p className="text-xs font-semibold text-[#F3D77A] sm:text-sm">
+                  You need verifiable parental consent to continue (India DPDP
+                  Act, Section 9).
+                </p>
+                <p className="text-xs text-[#A1A1AA]">
+                  Enter your Parent or Guardian&apos;s details below. No
+                  tracking, targeted ads, or behavioral monitoring is enabled for
+                  under-18 users.
+                </p>
+                <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+                  <input
+                    type="text"
+                    required
+                    value={parentName}
+                    onChange={(e) => setParentName(e.target.value)}
+                    placeholder="Parent / Guardian Name"
+                    className="rounded-xl border border-[#2A2A30] bg-[#0E0E10] px-3.5 py-2.5 text-sm text-[#FAFAFA] placeholder:text-[#71717A] focus:border-[#E5C158]/50 focus:outline-none"
+                  />
+                  <input
+                    type="email"
+                    required
+                    value={parentEmail}
+                    onChange={(e) => setParentEmail(e.target.value)}
+                    placeholder="Parent Email"
+                    className="rounded-xl border border-[#2A2A30] bg-[#0E0E10] px-3.5 py-2.5 text-sm text-[#FAFAFA] placeholder:text-[#71717A] focus:border-[#E5C158]/50 focus:outline-none"
+                  />
+                  <input
+                    type="tel"
+                    required
+                    value={parentPhone}
+                    onChange={(e) => setParentPhone(e.target.value)}
+                    placeholder="Parent Phone Number"
+                    className="rounded-xl border border-[#2A2A30] bg-[#0E0E10] px-3.5 py-2.5 text-sm text-[#FAFAFA] placeholder:text-[#71717A] focus:border-[#E5C158]/50 focus:outline-none"
+                  />
+                </div>
+              </div>
+            )}
+
+            {authMode === "register" && !minorDetected && (
               <label className="flex cursor-pointer items-center gap-2 text-xs text-[#A1A1AA]">
                 <input
                   type="checkbox"
@@ -731,6 +872,20 @@ export function RoadmapTrackerTab({
                   ).
                 </span>
               </label>
+            )}
+
+            {pendingConsentMsg && (
+              <div className="rounded-xl border border-[#E5C158]/40 bg-[#141417] p-3.5 text-xs text-[#F3D77A]">
+                <p>{pendingConsentMsg}</p>
+                {pendingConsentUrl && (
+                  <a
+                    href={pendingConsentUrl}
+                    className="mt-2 inline-block font-mono text-xs text-[#E5C158] underline underline-offset-4"
+                  >
+                    Open Parental Consent Verification Link &rarr;
+                  </a>
+                )}
+              </div>
             )}
 
             {authError && (

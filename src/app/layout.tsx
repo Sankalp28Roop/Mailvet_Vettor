@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { Geist, Geist_Mono } from "next/font/google";
+import { CookieConsentBanner } from "@/components/CookieConsentBanner";
 import { KeysGuideModal } from "@/components/KeysGuideModal";
 import { LaunchSplash } from "@/components/LaunchSplash";
 import "./globals.css";
@@ -55,6 +56,7 @@ export default function RootLayout({
         <LaunchSplash />
         {children}
         <KeysGuideModal />
+        <CookieConsentBanner />
       </body>
     </html>
   );

@@ -77,6 +77,9 @@ export function LegalPageShell({
             <Link href="/privacy" className="hover:text-[#E5C158]">
               Privacy Policy
             </Link>
+            <Link href="/cookies" className="hover:text-[#E5C158]">
+              Cookie Policy
+            </Link>
             <Link href="/terms" className="hover:text-[#E5C158]">
               Terms &amp; Conditions
             </Link>
