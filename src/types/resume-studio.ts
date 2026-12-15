@@ -1,8 +1,44 @@
 export type StudioTemplateId =
   | "ats-single"
+  | "classic-corporate"
   | "modern-grid"
-  | "creative-accent"
-  | "classic-corporate";
+  | "creative-accent";
+
+export type TemplateAtsClass =
+  | "ATS Safe"
+  | "ATS Strong"
+  | "Creative"
+  | "Portfolio-Oriented";
+
+export const TEMPLATE_META: Record<
+  StudioTemplateId,
+  { name: string; atsClass: TemplateAtsClass; tradeoff: string }
+> = {
+  "ats-single": {
+    name: "Strict ATS Single-Column",
+    atsClass: "ATS Safe",
+    tradeoff:
+      "Maximum compatibility across Workday, Taleo, Greenhouse, and Lever.",
+  },
+  "classic-corporate": {
+    name: "Classic Corporate Serif",
+    atsClass: "ATS Strong",
+    tradeoff:
+      "Conservative single-column layout ideal for finance, legal, and enterprise roles.",
+  },
+  "modern-grid": {
+    name: "Modern Executive Grid",
+    atsClass: "Creative",
+    tradeoff:
+      "Two-column layout with strong human readability; verify Raw ATS tab for legacy portals.",
+  },
+  "creative-accent": {
+    name: "Creative Accent Portfolio",
+    atsClass: "Portfolio-Oriented",
+    tradeoff:
+      "Visual header & color block for design/product roles; moderate risk on strict legacy ATS.",
+  },
+};
 
 export type StudioColorId =
   | "champagne"
@@ -11,7 +47,7 @@ export type StudioColorId =
   | "slate"
   | "monochrome";
 
-export type StudioLanguage = "en" | "hi" | "es" | "fr" | "de";
+export type StudioLanguage = "en" | "hi" | "ur" | "es" | "fr" | "de";
 
 export type StudioSectionKey =
   | "summary"
@@ -49,6 +85,8 @@ export interface StudioProjectItem {
 }
 
 export interface StudioResumeData {
+  id: string;
+  versionName: string;
   template: StudioTemplateId;
   color: StudioColorId;
   language: StudioLanguage;
@@ -73,6 +111,18 @@ export interface StudioResumeData {
   languages: string[];
 }
 
+export interface KeywordEvidenceItem {
+  keyword: string;
+  weight: number;
+  tier: "Required" | "Preferred" | "Soft" | "General";
+  status: "Strong Evidence" | "Present but Weak" | "Missing" | "Potential Stuffing";
+  count: number;
+  inSkills: boolean;
+  inExperience: boolean;
+  inProjects: boolean;
+  hasOutcome: boolean;
+}
+
 export interface AtsCheckItem {
   id: string;
   category: "Parsability" | "Keywords" | "Impact" | "Formatting";
@@ -82,14 +132,29 @@ export interface AtsCheckItem {
 }
 
 export interface AtsScanReport {
-  overallScore: number;
-  keywordScore: number;
-  impactScore: number;
-  parsabilityScore: number;
-  matchedKeywords: string[];
-  missingKeywords: string[];
-  stuffingWarnings: string[];
+  parseabilityScore: number;
+  jobMatchScore: number;
+  keywordCoverageScore: number;
+  contentImpactScore: number;
+  atsRisk: "Low" | "Moderate" | "High";
+  detectedEntities: {
+    name: string | null;
+    email: string | null;
+    phone: string | null;
+    sections: StudioSectionKey[];
+    companies: string[];
+    dates: string[];
+    readingOrderOk: boolean;
+  };
+  keywordEvidence: KeywordEvidenceItem[];
   checks: AtsCheckItem[];
+  exportValidation: {
+    pdfTextExtraction: boolean;
+    docxStructure: boolean;
+    contactDetection: boolean;
+    sectionDetection: boolean;
+    readingOrder: boolean;
+  };
   atsCompatibility: Array<{
     system: "Workday" | "Greenhouse" | "Lever" | "Taleo";
     status: "Optimal" | "Good" | "Caution";
@@ -98,10 +163,10 @@ export interface AtsScanReport {
 
 export const LANGUAGE_LABELS: Record<
   StudioLanguage,
-  { name: string; sections: Record<StudioSectionKey, string> }
+  { name: string; rtl?: boolean; sections: Record<StudioSectionKey, string> }
 > = {
   en: {
-    name: "English",
+    name: "English (Default)",
     sections: {
       summary: "Professional Summary",
       experience: "Work Experience",
@@ -122,6 +187,19 @@ export const LANGUAGE_LABELS: Record<
       education: "शिक्षा",
       certifications: "प्रमाणपत्र",
       languages: "भाषाएँ",
+    },
+  },
+  ur: {
+    name: "Urdu (اردو)",
+    rtl: true,
+    sections: {
+      summary: "پیشہ ورانہ خلاصہ",
+      experience: "کام کا تجربہ",
+      projects: "منصوبے",
+      skills: "تکنیکی مہارتیں",
+      education: "تعلیم",
+      certifications: "اسناد",
+      languages: "زبانیں",
     },
   },
   es: {
@@ -198,7 +276,13 @@ export const COLOR_THEMES: Record<
   },
 };
 
-export const SAMPLE_STUDIO_RESUME: StudioResumeData = {
+/**
+ * Zero fake/default values: new resumes start completely blank until
+ * the student types, imports a PDF/DOCX, or imports from LinkedIn.
+ */
+export const EMPTY_STUDIO_RESUME: StudioResumeData = {
+  id: "ver-default",
+  versionName: "My Primary Resume",
   template: "ats-single",
   color: "champagne",
   language: "en",
@@ -214,73 +298,19 @@ export const SAMPLE_STUDIO_RESUME: StudioResumeData = {
   ],
   hiddenSections: [],
   personal: {
-    fullName: "Alexander Chen",
-    title: "Full-Stack AI & Software Engineer",
-    email: "alex.chen@example.com",
-    phone: "+1 (415) 555-0192",
-    location: "San Francisco, CA",
-    linkedin: "linkedin.com/in/alexchen-dev",
-    website: "github.com/alexchen-dev",
+    fullName: "",
+    title: "",
+    email: "",
+    phone: "",
+    location: "",
+    linkedin: "",
+    website: "",
   },
-  summary:
-    "Full-Stack Engineer with 4+ years of production experience building Next.js, TypeScript, and Python (FastAPI) web applications, structured LLM pipelines, and scalable PostgreSQL backends.",
-  experience: [
-    {
-      id: "exp-1",
-      role: "Senior Software Engineer",
-      company: "Northstar Cloud",
-      location: "San Francisco, CA",
-      startDate: "03/2023",
-      endDate: "Present",
-      bullets: [
-        "Architected a Next.js App Router document triage pipeline using structured LLM outputs, reducing manual review time by 62%.",
-        "Optimized PostgreSQL queries and Redis caching across 18 REST endpoints, cutting p95 API latency from 480ms to 110ms.",
-      ],
-    },
-    {
-      id: "exp-2",
-      role: "Software Engineer",
-      company: "Beacon Analytics",
-      location: "Remote",
-      startDate: "06/2021",
-      endDate: "02/2023",
-      bullets: [
-        "Built reusable TypeScript/React dashboard components serving 45,000+ monthly active users with 99.9% uptime.",
-        "Automated CI/CD test and Docker deployment workflows via GitHub Actions, shrinking release cycles by 40%.",
-      ],
-    },
-  ],
-  projects: [
-    {
-      id: "proj-1",
-      name: "OpenParse ATS Benchmark",
-      techStack: "TypeScript, Next.js, PDF.js",
-      link: "github.com/alexchen-dev/openparse",
-      description:
-        "Built a browser-local PDF/DOCX text-order inspector validating reading order against standard ATS parsers.",
-    },
-  ],
-  skills: [
-    "TypeScript",
-    "React",
-    "Next.js",
-    "Python",
-    "FastAPI",
-    "PostgreSQL",
-    "Docker",
-    "AWS",
-    "Tailwind CSS",
-    "REST APIs",
-  ],
-  education: [
-    {
-      id: "edu-1",
-      degree: "B.S. in Computer Science",
-      institution: "University of California, Davis",
-      year: "2021",
-      details: "GPA: 3.8/4.0 • Dean's Honors List",
-    },
-  ],
-  certifications: ["AWS Certified Developer – Associate"],
-  languages: ["English (Native)", "Mandarin (Conversational)"],
+  summary: "",
+  experience: [],
+  projects: [],
+  skills: [],
+  education: [],
+  certifications: [],
+  languages: [],
 };

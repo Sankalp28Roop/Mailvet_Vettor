@@ -31,7 +31,34 @@ export function ResumePreview({ data, viewMode }: ResumePreviewProps) {
   }
 
   const theme = COLOR_THEMES[data.color];
-  const labels = LANGUAGE_LABELS[data.language].sections;
+  const langMeta = LANGUAGE_LABELS[data.language];
+  const labels = langMeta.sections;
+  const isRtl = Boolean(langMeta.rtl);
+  const hasAnyContent = Boolean(
+    data.personal.fullName.trim() ||
+      data.personal.email.trim() ||
+      data.summary.trim() ||
+      data.experience.length > 0 ||
+      data.projects.length > 0 ||
+      data.skills.length > 0 ||
+      data.education.length > 0
+  );
+
+  if (!hasAnyContent) {
+    return (
+      <div className="mx-auto flex min-h-[420px] w-full max-w-[820px] flex-col items-center justify-center rounded-xl border border-dashed border-[#26262B] bg-[#0E0E10] p-8 text-center text-[#A1A1AA]">
+        <p className="text-base font-semibold text-[#FAFAFA]">
+          Your Resume Canvas is Empty (Zero Fake Defaults)
+        </p>
+        <p className="mt-2 max-w-md text-xs leading-relaxed sm:text-sm">
+          Start typing in the Builder on the left, click{" "}
+          <strong className="text-[#E5C158]">Import PDF/DOCX</strong>, or click{" "}
+          <strong className="text-[#E5C158]">Import LinkedIn</strong> to
+          populate your real career data.
+        </p>
+      </div>
+    );
+  }
   const sizeClass =
     data.fontSize === "sm"
       ? "text-[11px]"
@@ -232,6 +259,7 @@ export function ResumePreview({ data, viewMode }: ResumePreviewProps) {
   return (
     <div
       id="resume-studio-sheet"
+      dir={isRtl ? "rtl" : "ltr"}
       className={`mx-auto w-full max-w-[820px] rounded-xl bg-white p-7 text-zinc-900 shadow-2xl print:max-w-none print:rounded-none print:p-0 print:shadow-none sm:p-9 ${sizeClass} ${
         data.template === "classic-corporate" ? "font-serif" : "font-sans"
       }`}

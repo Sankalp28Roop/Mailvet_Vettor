@@ -884,3 +884,162 @@ export async function polishStudioTextClient(
   );
   return res.rewritten || input;
 }
+
+export interface GroundedRewriteSuggestion {
+  original: string;
+  suggested: string;
+  reason: string;
+  sourceEvidence: string;
+}
+
+export async function suggestGroundedRewriteClient(
+  kind: "bullet" | "summary",
+  originalText: string,
+  roleContext: string,
+  jobDescription: string,
+  config: LocalAiConfig
+): Promise<GroundedRewriteSuggestion> {
+  const hasAi =
+    config.provider === "ollama" || config.geminiKey.trim().length > 0;
+  if (!hasAi) {
+    throw new Error("GEMINI_KEY_MISSING");
+  }
+
+  const prompt = `Improve this ${kind} strictly using the facts in the original text.
+Target Role: ${roleContext || "Not specified"}
+Target JD Context (optional): ${jobDescription ? jobDescription.slice(0, 1500) : "None"}
+Original Text: "${originalText}"
+
+Rules:
+- NEVER invent new tools, certifications, job titles, dates, or fake numbers.
+- If a metric is missing, keep it honest or insert [Add metric].
+Return strict JSON:
+{
+  "suggested": "improved text",
+  "reason": "1 concise sentence explaining why this improves clarity/ATS impact",
+  "sourceEvidence": "exact phrase or fact from the original text used"
+}`;
+
+  const schema = {
+    type: "OBJECT",
+    properties: {
+      suggested: { type: "STRING" },
+      reason: { type: "STRING" },
+      sourceEvidence: { type: "STRING" },
+    },
+    required: ["suggested", "reason", "sourceEvidence"],
+  };
+
+  const out = await callDirectAiJson<{
+    suggested: string;
+    reason: string;
+    sourceEvidence: string;
+  }>(
+    config,
+    "You are an executive resume editor. Never fabricate qualifications or metrics.",
+    prompt,
+    schema
+  );
+
+  return {
+    original: originalText,
+    suggested: out.suggested || originalText,
+    reason: out.reason || "Improved action verb clarity and ATS readability.",
+    sourceEvidence: out.sourceEvidence || originalText,
+  };
+}
+
+export async function translateStudioContentClient(
+  targetLanguage: "en" | "hi" | "ur",
+  summary: string,
+  bullets: string[],
+  atsSummaryNote: string,
+  config: LocalAiConfig
+): Promise<{
+  summary: string;
+  bullets: string[];
+  atsFeedbackTranslated: string;
+}> {
+  const hasAi =
+    config.provider === "ollama" || config.geminiKey.trim().length > 0;
+  if (!hasAi) {
+    throw new Error("GEMINI_KEY_MISSING");
+  }
+
+  const langName =
+    targetLanguage === "hi"
+      ? "Hindi (Devanagari script)"
+      : targetLanguage === "ur"
+        ? "Urdu (Nastaliq/Arabic script)"
+        : "English";
+
+  const prompt = `Translate the following resume summary, bullet points, and ATS diagnostic note accurately into ${langName}. Keep technical terms (like React, AWS, Python, Docker, SQL) in English where natural for resumes.
+Summary: ${summary}
+Bullets: ${JSON.stringify(bullets)}
+ATS Note: ${atsSummaryNote}`;
+
+  const schema = {
+    type: "OBJECT",
+    properties: {
+      summary: { type: "STRING" },
+      bullets: { type: "ARRAY", items: { type: "STRING" } },
+      atsFeedbackTranslated: { type: "STRING" },
+    },
+    required: ["summary", "bullets", "atsFeedbackTranslated"],
+  };
+
+  return callDirectAiJson<{
+    summary: string;
+    bullets: string[];
+    atsFeedbackTranslated: string;
+  }>(
+    config,
+    "You are a professional multilingual technical translator.",
+    prompt,
+    schema
+  );
+}
+
+export async function analyzeStuckActivityClient(
+  activityContext: string,
+  userIssue: string,
+  config: LocalAiConfig
+): Promise<{
+  diagnosis: string;
+  stepsToFix: string[];
+}> {
+  const hasAi =
+    config.provider === "ollama" || config.geminiKey.trim().length > 0;
+  if (!hasAi) {
+    throw new Error("GEMINI_KEY_MISSING");
+  }
+
+  const prompt = `A student is using MailVet & Resume Studio and needs help resolving a stuck workflow or improving their resume/ATS state.
+Current App State:
+${activityContext}
+
+Student's Question / Issue:
+${userIssue || "Analyze my current state and tell me what is missing or stuck."}
+
+Return strict JSON:
+{
+  "diagnosis": "2-3 concise sentences diagnosing what is missing, stuck, or limiting their ATS/app workflow",
+  "stepsToFix": ["3-5 concrete, numbered action steps inside MailVet or Resume Studio"]
+}`;
+
+  const schema = {
+    type: "OBJECT",
+    properties: {
+      diagnosis: { type: "STRING" },
+      stepsToFix: { type: "ARRAY", items: { type: "STRING" } },
+    },
+    required: ["diagnosis", "stepsToFix"],
+  };
+
+  return callDirectAiJson<{ diagnosis: string; stepsToFix: string[] }>(
+    config,
+    "You are the MailVet AI Support & Career Copilot Assistant.",
+    prompt,
+    schema
+  );
+}
