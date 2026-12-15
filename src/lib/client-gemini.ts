@@ -845,3 +845,42 @@ export function getSampleTopicLesson(
     ],
   };
 }
+
+export async function polishStudioTextClient(
+  kind: "bullet" | "summary",
+  input: string,
+  roleContext: string,
+  config: LocalAiConfig
+): Promise<string> {
+  const hasAi =
+    config.provider === "ollama" || config.geminiKey.trim().length > 0;
+  if (!hasAi) {
+    if (kind === "bullet") {
+      return `Spearheaded ${input.trim().replace(/^(responsible for|worked on|helped with)\s+/i, "")} for ${roleContext || "production systems"}, driving measurable improvements in reliability and delivery speed [Add metric %].`;
+    }
+    return `Results-driven ${roleContext || "Software Engineer"} with hands-on experience delivering scalable web applications, optimizing backend performance, and shipping reliable production features.`;
+  }
+
+  const systemPrompt =
+    "You are an elite executive resume writer. Rewrite strictly from the provided text—never invent fake numbers, companies, or unstated skills. If a metric is missing, use a clear [Add metric] placeholder.";
+  const userPrompt =
+    kind === "bullet"
+      ? `Rewrite this resume bullet point with a strong action verb and concise impact framing for role "${roleContext}":\n"${input}"`
+      : `Write a crisp 2-3 sentence executive resume summary for role "${roleContext}" based strictly on:\n"${input}"`;
+
+  const schema = {
+    type: "OBJECT",
+    properties: {
+      rewritten: { type: "STRING" },
+    },
+    required: ["rewritten"],
+  };
+
+  const res = await callDirectAiJson<{ rewritten: string }>(
+    config,
+    systemPrompt,
+    userPrompt,
+    schema
+  );
+  return res.rewritten || input;
+}

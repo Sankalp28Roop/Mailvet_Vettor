@@ -3,6 +3,7 @@
 import Image from "next/image";
 import {
   Crown,
+  FileText,
   KeyRound,
   ShieldCheck,
   X,
@@ -132,6 +133,18 @@ export function Header({
             />
             {aiBadgeLabel}
           </span>
+
+          {/* Separate Window: Resume Studio & ATS Checker */}
+          <a
+            href="/resume-studio"
+            target="_blank"
+            rel="noopener noreferrer"
+            className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-xl border border-[#E5C158]/40 bg-[#141417] px-2.5 py-1.5 text-xs font-semibold text-[#E5C158] transition hover:border-[#E5C158] sm:px-3.5 sm:py-2 sm:text-sm"
+          >
+            <FileText className="h-3.5 w-3.5 sm:h-4 sm:w-4" />
+            <span className="sm:hidden">Studio</span>
+            <span className="hidden sm:inline">Resume Studio</span>
+          </a>
 
           {/* Use Your Own API Key */}
           <div className="inline-flex items-center gap-1">
