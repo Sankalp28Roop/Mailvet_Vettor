@@ -4,40 +4,92 @@ export type StudioTemplateId =
   | "modern-grid"
   | "creative-accent";
 
-export type TemplateAtsClass =
+export type TemplateCategory =
   | "ATS Safe"
   | "ATS Strong"
+  | "Modern Professional"
   | "Creative"
   | "Portfolio-Oriented";
 
-export const TEMPLATE_META: Record<
-  StudioTemplateId,
-  { name: string; atsClass: TemplateAtsClass; tradeoff: string }
-> = {
-  "ats-single": {
+export type TemplateAtsRisk =
+  | "ATS Safe"
+  | "ATS Strong"
+  | "Moderate ATS Risk"
+  | "Creative ATS Risk";
+
+export interface TemplateMetadata {
+  id: StudioTemplateId;
+  name: string;
+  category: TemplateCategory;
+  atsRisk: TemplateAtsRisk;
+  supportsColumns: boolean;
+  supportsGraphics: boolean;
+  supportsCustomSections: boolean;
+  supportedLanguages: StudioLanguage[];
+  supportedExportFormats: Array<"PDF" | "DOCX" | "TXT">;
+  tradeoff: string;
+}
+
+export const TEMPLATE_REGISTRY: TemplateMetadata[] = [
+  {
+    id: "ats-single",
     name: "Strict ATS Single-Column",
-    atsClass: "ATS Safe",
+    category: "ATS Safe",
+    atsRisk: "ATS Safe",
+    supportsColumns: false,
+    supportsGraphics: false,
+    supportsCustomSections: true,
+    supportedLanguages: ["en", "hi", "ur", "es", "fr", "de"],
+    supportedExportFormats: ["PDF", "DOCX", "TXT"],
     tradeoff:
-      "Maximum compatibility across Workday, Taleo, Greenhouse, and Lever.",
+      "Single column, standard fonts, linear reading order. Maximum compatibility across Workday, Taleo, Greenhouse, and Lever.",
   },
-  "classic-corporate": {
+  {
+    id: "classic-corporate",
     name: "Classic Corporate Serif",
-    atsClass: "ATS Strong",
+    category: "ATS Strong",
+    atsRisk: "ATS Strong",
+    supportsColumns: false,
+    supportsGraphics: false,
+    supportsCustomSections: true,
+    supportedLanguages: ["en", "hi", "ur", "es", "fr", "de"],
+    supportedExportFormats: ["PDF", "DOCX", "TXT"],
     tradeoff:
-      "Conservative single-column layout ideal for finance, legal, and enterprise roles.",
+      "Conservative single-column serif layout ideal for finance, legal, academic, and enterprise roles.",
   },
-  "modern-grid": {
+  {
+    id: "modern-grid",
     name: "Modern Executive Grid",
-    atsClass: "Creative",
+    category: "Modern Professional",
+    atsRisk: "Moderate ATS Risk",
+    supportsColumns: true,
+    supportsGraphics: false,
+    supportsCustomSections: true,
+    supportedLanguages: ["en", "hi", "ur", "es", "fr", "de"],
+    supportedExportFormats: ["PDF", "DOCX", "TXT"],
     tradeoff:
-      "Two-column layout with strong human readability; verify Raw ATS tab for legacy portals.",
+      "Two-column layout with strong human readability; inspect Raw ATS Parser View before submitting to strict enterprise portals.",
   },
-  "creative-accent": {
+  {
+    id: "creative-accent",
     name: "Creative Accent Portfolio",
-    atsClass: "Portfolio-Oriented",
+    category: "Portfolio-Oriented",
+    atsRisk: "Creative ATS Risk",
+    supportsColumns: true,
+    supportsGraphics: true,
+    supportsCustomSections: true,
+    supportedLanguages: ["en", "hi", "ur", "es", "fr", "de"],
+    supportedExportFormats: ["PDF", "TXT"],
     tradeoff:
-      "Visual header & color block for design/product roles; moderate risk on strict legacy ATS.",
+      "Visual header & color block for design/product roles; moderate-to-creative risk on legacy ATS parsers.",
   },
+];
+
+export const TEMPLATE_META: Record<StudioTemplateId, TemplateMetadata> = {
+  "ats-single": TEMPLATE_REGISTRY[0],
+  "classic-corporate": TEMPLATE_REGISTRY[1],
+  "modern-grid": TEMPLATE_REGISTRY[2],
+  "creative-accent": TEMPLATE_REGISTRY[3],
 };
 
 export type StudioColorId =
@@ -84,12 +136,38 @@ export interface StudioProjectItem {
   description: string;
 }
 
+export interface CareerVaultData {
+  basics: {
+    fullName: string;
+    title: string;
+    email: string;
+    phone: string;
+    location: string;
+    linkedin: string;
+    website: string;
+  };
+  summary: string;
+  experience: StudioExperienceItem[];
+  projects: StudioProjectItem[];
+  skills: string[];
+  education: StudioEducationItem[];
+  certifications: string[];
+  languages: string[];
+  achievements: string[];
+  publications: string[];
+  awards: string[];
+  updatedAt: string | null;
+}
+
 export interface StudioResumeData {
   id: string;
   versionName: string;
+  targetRole?: string;
+  targetJobDescription?: string;
   template: StudioTemplateId;
   color: StudioColorId;
   language: StudioLanguage;
+  analysisLanguage: "en" | "hi" | "ur";
   fontSize: "sm" | "md" | "lg";
   sectionOrder: StudioSectionKey[];
   hiddenSections: StudioSectionKey[];
@@ -115,7 +193,11 @@ export interface KeywordEvidenceItem {
   keyword: string;
   weight: number;
   tier: "Required" | "Preferred" | "Soft" | "General";
-  status: "Strong Evidence" | "Present but Weak" | "Missing" | "Potential Stuffing";
+  status:
+    | "Strong Evidence"
+    | "Present but Weak"
+    | "Missing"
+    | "Potential Stuffing";
   count: number;
   inSkills: boolean;
   inExperience: boolean;
@@ -132,11 +214,14 @@ export interface AtsCheckItem {
 }
 
 export interface AtsScanReport {
-  parseabilityScore: number;
-  jobMatchScore: number;
-  keywordCoverageScore: number;
-  contentImpactScore: number;
-  atsRisk: "Low" | "Moderate" | "High";
+  hasResumeData: boolean;
+  hasJobDescription: boolean;
+  parseabilityScore: number | null;
+  jobMatchScore: number | null;
+  keywordCoverageScore: number | null;
+  contentImpactScore: number | null;
+  atsRisk: "Low" | "Moderate" | "High" | "Unavailable";
+  readingOrder: string[];
   detectedEntities: {
     name: string | null;
     email: string | null;
@@ -159,6 +244,51 @@ export interface AtsScanReport {
     system: "Workday" | "Greenhouse" | "Lever" | "Taleo";
     status: "Optimal" | "Good" | "Caution";
   }>;
+}
+
+export type ActivityEventType =
+  | "RESUME_CREATED"
+  | "SECTION_ADDED"
+  | "SECTION_EDITED"
+  | "IMPORT_STARTED"
+  | "IMPORT_COMPLETED"
+  | "IMPORT_FAILED"
+  | "PDF_EXPORT_STARTED"
+  | "PDF_EXPORT_COMPLETED"
+  | "ATS_SCAN_COMPLETED"
+  | "AI_ANALYSIS_STARTED"
+  | "AI_ANALYSIS_COMPLETED"
+  | "AI_ANALYSIS_FAILED"
+  | "JOB_DESCRIPTION_ADDED"
+  | "TEMPLATE_CHANGED"
+  | "TRANSLATION_CREATED";
+
+export type ActivityState =
+  | "Empty"
+  | "Loading"
+  | "Processing"
+  | "Completed"
+  | "Failed"
+  | "Stuck"
+  | "Unavailable";
+
+export type ErrorCategory =
+  | "User Error"
+  | "System Error"
+  | "AI Error"
+  | "Network Error"
+  | "File Error"
+  | "Parsing Error"
+  | "Unknown Error";
+
+export interface StudioActivityEvent {
+  id: string;
+  type: ActivityEventType;
+  state: ActivityState;
+  detail: string;
+  errorCategory?: ErrorCategory;
+  retryCount?: number;
+  timestamp: string;
 }
 
 export const LANGUAGE_LABELS: Record<
@@ -276,16 +406,36 @@ export const COLOR_THEMES: Record<
   },
 };
 
-/**
- * Zero fake/default values: new resumes start completely blank until
- * the student types, imports a PDF/DOCX, or imports from LinkedIn.
- */
+export const EMPTY_CAREER_VAULT: CareerVaultData = {
+  basics: {
+    fullName: "",
+    title: "",
+    email: "",
+    phone: "",
+    location: "",
+    linkedin: "",
+    website: "",
+  },
+  summary: "",
+  experience: [],
+  projects: [],
+  skills: [],
+  education: [],
+  certifications: [],
+  languages: [],
+  achievements: [],
+  publications: [],
+  awards: [],
+  updatedAt: null,
+};
+
 export const EMPTY_STUDIO_RESUME: StudioResumeData = {
   id: "ver-default",
-  versionName: "My Primary Resume",
+  versionName: "Primary Resume",
   template: "ats-single",
   color: "champagne",
   language: "en",
+  analysisLanguage: "en",
   fontSize: "md",
   sectionOrder: [
     "summary",

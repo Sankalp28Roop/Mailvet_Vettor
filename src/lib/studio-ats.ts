@@ -255,6 +255,73 @@ export function runClientAtsScan(
   const rawText = resumeDataToRawAtsText(data);
   const lowerText = rawText.toLowerCase();
   const checks: AtsCheckItem[] = [];
+  const hasJobDescription = jobDescription.trim().length > 0;
+  const hasResumeData = Boolean(
+    data.personal.fullName.trim() ||
+      data.personal.email.trim() ||
+      data.summary.trim() ||
+      data.experience.length > 0 ||
+      data.projects.length > 0 ||
+      data.skills.length > 0 ||
+      data.education.length > 0
+  );
+
+  const readingOrder: string[] = [];
+  if (data.personal.fullName.trim() || data.personal.email.trim()) {
+    readingOrder.push("Header");
+  }
+  for (const key of data.sectionOrder) {
+    if (data.hiddenSections.includes(key)) continue;
+    if (key === "summary" && data.summary.trim()) readingOrder.push("Summary");
+    if (key === "experience" && data.experience.length > 0)
+      readingOrder.push("Experience");
+    if (key === "projects" && data.projects.length > 0)
+      readingOrder.push("Projects");
+    if (key === "skills" && data.skills.length > 0) readingOrder.push("Skills");
+    if (key === "education" && data.education.length > 0)
+      readingOrder.push("Education");
+    if (key === "certifications" && data.certifications.length > 0)
+      readingOrder.push("Certifications");
+    if (key === "languages" && data.languages.length > 0)
+      readingOrder.push("Languages");
+  }
+
+  if (!hasResumeData) {
+    return {
+      hasResumeData: false,
+      hasJobDescription,
+      parseabilityScore: null,
+      jobMatchScore: null,
+      keywordCoverageScore: null,
+      contentImpactScore: null,
+      atsRisk: "Unavailable",
+      readingOrder: [],
+      detectedEntities: {
+        name: null,
+        email: null,
+        phone: null,
+        sections: [],
+        companies: [],
+        dates: [],
+        readingOrderOk: false,
+      },
+      keywordEvidence: [],
+      checks: [],
+      exportValidation: {
+        pdfTextExtraction: false,
+        docxStructure: false,
+        contactDetection: false,
+        sectionDetection: false,
+        readingOrder: false,
+      },
+      atsCompatibility: [
+        { system: "Workday", status: "Good" },
+        { system: "Greenhouse", status: "Good" },
+        { system: "Lever", status: "Good" },
+        { system: "Taleo", status: "Good" },
+      ],
+    };
+  }
 
   // 1. Detected Entities (Transparent Parser Simulation)
   const detectedSections: StudioSectionKey[] = [];
@@ -468,12 +535,15 @@ export function runClientAtsScan(
     });
   }
 
-  const jobMatchScore =
-    totalWeight > 0 ? Math.round((matchedWeight / totalWeight) * 100) : 0;
+  const jobMatchScore = hasJobDescription
+    ? totalWeight > 0
+      ? Math.round((matchedWeight / totalWeight) * 100)
+      : 0
+    : null;
   const keywordCoverageScore =
     weightedTargets.length > 0
       ? Math.round((coveredCount / weightedTargets.length) * 100)
-      : 0;
+      : null;
 
   const stuffingCount = keywordEvidence.filter(
     (k) => k.status === "Potential Stuffing"
@@ -488,8 +558,9 @@ export function runClientAtsScan(
     });
   }
 
+  const effectiveMatch = jobMatchScore ?? keywordCoverageScore ?? 75;
   const avgScore = Math.round(
-    (parseabilityScore + jobMatchScore + contentImpactScore) / 3
+    (parseabilityScore + effectiveMatch + contentImpactScore) / 3
   );
   const atsRisk: "Low" | "Moderate" | "High" =
     parseabilityScore >= 85 && avgScore >= 70
@@ -499,11 +570,14 @@ export function runClientAtsScan(
         : "High";
 
   return {
+    hasResumeData: true,
+    hasJobDescription,
     parseabilityScore,
     jobMatchScore,
     keywordCoverageScore,
     contentImpactScore,
     atsRisk,
+    readingOrder,
     detectedEntities: {
       name: data.personal.fullName.trim() || null,
       email: hasEmail ? data.personal.email.trim() : null,

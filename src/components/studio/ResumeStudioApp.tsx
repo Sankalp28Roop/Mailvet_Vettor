@@ -1,6 +1,7 @@
 "use client";
 
 import {
+  Activity,
   AlertTriangle,
   ArrowDown,
   ArrowLeft,
@@ -10,6 +11,7 @@ import {
   Check,
   CheckCircle2,
   Compass,
+  Database,
   Download,
   Eye,
   EyeOff,
@@ -17,6 +19,7 @@ import {
   FileText,
   Globe,
   HelpCircle,
+  LayoutGrid,
   Loader2,
   Palette,
   Plus,
@@ -43,7 +46,6 @@ import { parseResumeFileClient } from "@/lib/client-parser";
 import {
   DEFAULT_AI_CONFIG,
   loadAiConfig,
-  loadResumeLocally,
   type LocalAiConfig,
 } from "@/lib/local-vault";
 import {
@@ -52,18 +54,32 @@ import {
   runClientAtsScan,
 } from "@/lib/studio-ats";
 import {
+  loadCareerVaultIdb,
+  loadStudioActivityIdb,
+  loadStudioVersionsIdb,
+  saveCareerVaultIdb,
+  saveStudioActivityIdb,
+  saveStudioVersionsIdb,
+  wipeStudioDb,
+} from "@/lib/studio-vault";
+import {
   COLOR_THEMES,
+  EMPTY_CAREER_VAULT,
   EMPTY_STUDIO_RESUME,
   LANGUAGE_LABELS,
   TEMPLATE_META,
+  TEMPLATE_REGISTRY,
+  type ActivityEventType,
+  type ActivityState,
+  type CareerVaultData,
+  type ErrorCategory,
+  type StudioActivityEvent,
   type StudioColorId,
   type StudioLanguage,
   type StudioResumeData,
   type StudioSectionKey,
   type StudioTemplateId,
 } from "@/types/resume-studio";
-
-const STUDIO_VERSIONS_KEY = "mailvet_studio_versions_v1";
 
 interface PendingRewrite {
   targetType: "summary" | "bullet";
@@ -74,17 +90,25 @@ interface PendingRewrite {
   isEditing: boolean;
 }
 
+interface PendingImportReview {
+  sourceLabel: string;
+  draft: StudioResumeData;
+  saveToVault: boolean;
+}
+
 export function ResumeStudioApp() {
+  const [vault, setVault] = useState<CareerVaultData>(EMPTY_CAREER_VAULT);
   const [versions, setVersions] = useState<StudioResumeData[]>([
     EMPTY_STUDIO_RESUME,
   ]);
   const [activeVersionId, setActiveVersionId] = useState<string>(
     EMPTY_STUDIO_RESUME.id
   );
+  const [activityLog, setActivityLog] = useState<StudioActivityEvent[]>([]);
   const [aiConfig, setAiConfig] = useState<LocalAiConfig>(DEFAULT_AI_CONFIG);
-  const [rightTab, setRightTab] = useState<"visual" | "raw-ats" | "checker">(
-    "visual"
-  );
+  const [rightTab, setRightTab] = useState<
+    "visual" | "raw-ats" | "checker" | "activity"
+  >("visual");
   const [mobilePane, setMobilePane] = useState<"editor" | "preview" | "ats">(
     "editor"
   );
@@ -93,11 +117,18 @@ export function ResumeStudioApp() {
   const [pendingRewrite, setPendingRewrite] = useState<PendingRewrite | null>(
     null
   );
+  const [pendingImport, setPendingImport] =
+    useState<PendingImportReview | null>(null);
   const [translating, setTranslating] = useState(false);
   const [translatedAtsNote, setTranslatedAtsNote] = useState<string | null>(
     null
   );
   const [statusMsg, setStatusMsg] = useState<string | null>(null);
+
+  // Template Gallery Modal
+  const [galleryOpen, setGalleryOpen] = useState(false);
+  const [gallerySearch, setGallerySearch] = useState("");
+  const [galleryCategory, setGalleryCategory] = useState<string>("All");
 
   // LinkedIn Import Modal
   const [linkedinOpen, setLinkedinOpen] = useState(false);
@@ -114,37 +145,46 @@ export function ResumeStudioApp() {
 
   const fileInputRef = useRef<HTMLInputElement>(null);
 
+  const recordActivity = (
+    type: ActivityEventType,
+    state: ActivityState,
+    detail: string,
+    errorCategory?: ErrorCategory
+  ) => {
+    const evt: StudioActivityEvent = {
+      id: `act-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+      type,
+      state,
+      detail,
+      errorCategory,
+      timestamp: new Date().toISOString(),
+    };
+    setActivityLog((prev) => {
+      const next = [evt, ...prev].slice(0, 50);
+      void saveStudioActivityIdb(next);
+      return next;
+    });
+  };
+
   useEffect(() => {
     let active = true;
     (async () => {
-      const cfg = loadAiConfig();
+      const [cfg, savedVault, savedVersions, savedActivity] = await Promise.all(
+        [
+          Promise.resolve(loadAiConfig()),
+          loadCareerVaultIdb(),
+          loadStudioVersionsIdb(),
+          loadStudioActivityIdb(),
+        ]
+      );
       if (!active) return;
       setAiConfig(cfg);
-
-      try {
-        const raw = localStorage.getItem(STUDIO_VERSIONS_KEY);
-        if (raw) {
-          const parsed = JSON.parse(raw) as StudioResumeData[];
-          if (Array.isArray(parsed) && parsed.length > 0) {
-            setVersions(parsed);
-            setActiveVersionId(parsed[0].id);
-            return;
-          }
-        }
-      } catch {
-        // Ignore storage errors
+      if (savedVault) setVault(savedVault);
+      if (Array.isArray(savedVersions) && savedVersions.length > 0) {
+        setVersions(savedVersions);
+        setActiveVersionId(savedVersions[0].id);
       }
-
-      // If no studio versions yet, hydrate from user's own MailVet local resume (never fake data)
-      const saved = await loadResumeLocally();
-      if (active && saved.resumeText.trim()) {
-        const hydrated = parseRawTextToStudioResume(
-          saved.resumeText,
-          EMPTY_STUDIO_RESUME
-        );
-        setVersions([hydrated]);
-        setActiveVersionId(hydrated.id);
-      }
+      if (savedActivity.length > 0) setActivityLog(savedActivity);
     })();
     return () => {
       active = false;
@@ -161,11 +201,7 @@ export function ResumeStudioApp() {
 
   const persistVersions = (nextList: StudioResumeData[]) => {
     setVersions(nextList);
-    try {
-      localStorage.setItem(STUDIO_VERSIONS_KEY, JSON.stringify(nextList));
-    } catch {
-      // Ignore storage errors
-    }
+    void saveStudioVersionsIdb(nextList);
   };
 
   const updateData = (
@@ -190,6 +226,52 @@ export function ResumeStudioApp() {
     [data, jobDescription]
   );
 
+  const handleSaveToCareerVault = async () => {
+    const nextVault: CareerVaultData = {
+      basics: { ...data.personal },
+      summary: data.summary,
+      experience: data.experience,
+      projects: data.projects,
+      skills: data.skills,
+      education: data.education,
+      certifications: data.certifications,
+      languages: data.languages,
+      achievements: vault.achievements,
+      publications: vault.publications,
+      awards: vault.awards,
+      updatedAt: new Date().toISOString(),
+    };
+    setVault(nextVault);
+    await saveCareerVaultIdb(nextVault);
+    recordActivity(
+      "SECTION_EDITED",
+      "Completed",
+      `Saved "${data.versionName}" entries to central Career Vault.`
+    );
+    flash("Saved current entries into your central Career Vault (IndexedDB).");
+  };
+
+  const handleLoadFromCareerVault = () => {
+    if (!vault.updatedAt) {
+      flash(
+        "Your Career Vault is empty. Add your details first and click Save to Vault."
+      );
+      return;
+    }
+    updateData((prev) => ({
+      ...prev,
+      personal: { ...vault.basics },
+      summary: vault.summary,
+      experience: vault.experience,
+      projects: vault.projects,
+      skills: vault.skills,
+      education: vault.education,
+      certifications: vault.certifications,
+      languages: vault.languages,
+    }));
+    flash("Loaded verified entries from your Career Vault.");
+  };
+
   const handleCreateVersion = () => {
     const label = window.prompt(
       "Name for this resume version (e.g., Cybersecurity Resume, Internship Resume):",
@@ -204,6 +286,11 @@ export function ResumeStudioApp() {
     const next = [cloned, ...versions];
     persistVersions(next);
     setActiveVersionId(cloned.id);
+    recordActivity(
+      "RESUME_CREATED",
+      "Completed",
+      `Created resume version "${cloned.versionName}".`
+    );
     flash(`Created version "${cloned.versionName}".`);
   };
 
@@ -230,23 +317,66 @@ export function ResumeStudioApp() {
   };
 
   const handleImportResume = async (file: File) => {
+    recordActivity(
+      "IMPORT_STARTED",
+      "Processing",
+      `Started local parsing of "${file.name}".`
+    );
     try {
       const text = await parseResumeFileClient(file);
-      updateData((prev) => parseRawTextToStudioResume(text, prev));
-      flash(`Imported "${file.name}" locally in your browser.`);
+      const parsedDraft = parseRawTextToStudioResume(text, data);
+      setPendingImport({
+        sourceLabel: file.name,
+        draft: parsedDraft,
+        saveToVault: true,
+      });
     } catch (err) {
-      flash(
-        err instanceof Error ? err.message : "Failed to import resume file."
-      );
+      const msg =
+        err instanceof Error ? err.message : "Failed to parse resume file.";
+      recordActivity("IMPORT_FAILED", "Failed", msg, "Parsing Error");
+      flash(msg);
     }
   };
 
-  const handleApplyLinkedinImport = () => {
+  const handleStartLinkedinReview = () => {
     if (!linkedinDraft.trim()) return;
-    updateData((prev) => parseRawTextToStudioResume(linkedinDraft, prev));
+    const parsedDraft = parseRawTextToStudioResume(linkedinDraft, data);
     setLinkedinOpen(false);
     setLinkedinDraft("");
-    flash("LinkedIn profile normalized into your resume. Please verify fields.");
+    setPendingImport({
+      sourceLabel: "LinkedIn Profile Paste",
+      draft: parsedDraft,
+      saveToVault: true,
+    });
+  };
+
+  const handleApproveImport = async () => {
+    if (!pendingImport) return;
+    const approved = pendingImport.draft;
+    updateData(approved);
+    if (pendingImport.saveToVault) {
+      const nextVault: CareerVaultData = {
+        ...vault,
+        basics: { ...approved.personal },
+        summary: approved.summary,
+        experience: approved.experience,
+        projects: approved.projects,
+        skills: approved.skills,
+        education: approved.education,
+        certifications: approved.certifications,
+        languages: approved.languages,
+        updatedAt: new Date().toISOString(),
+      };
+      setVault(nextVault);
+      await saveCareerVaultIdb(nextVault);
+    }
+    recordActivity(
+      "IMPORT_COMPLETED",
+      "Completed",
+      `Verified and imported "${pendingImport.sourceLabel}".`
+    );
+    setPendingImport(null);
+    flash("Verified & imported into your resume and Career Vault.");
   };
 
   const handleRequestRewrite = async (
@@ -263,6 +393,11 @@ export function ResumeStudioApp() {
     const key =
       targetType === "summary" ? "summary" : `${expId}-${bulletIdx}`;
     setPolishingKey(key);
+    recordActivity(
+      "AI_ANALYSIS_STARTED",
+      "Processing",
+      `Requesting grounded AI rewrite for ${targetType}.`
+    );
     try {
       const suggestion = await suggestGroundedRewriteClient(
         targetType,
@@ -279,12 +414,18 @@ export function ResumeStudioApp() {
         draftEdit: suggestion.suggested,
         isEditing: false,
       });
+      recordActivity(
+        "AI_ANALYSIS_COMPLETED",
+        "Completed",
+        `Generated grounded rewrite suggestion for ${targetType}.`
+      );
     } catch (err) {
       const msg =
         err instanceof Error ? err.message : "AI suggestion failed.";
+      recordActivity("AI_ANALYSIS_FAILED", "Failed", msg, "AI Error");
       flash(
         msg === "GEMINI_KEY_MISSING"
-          ? "Add your Gemini API key (or Ollama) in MailVet's top header / Keys Guide to use AI rewrites."
+          ? "Add your Gemini API key (or Ollama) in MailVet's Keys Guide to use AI rewrites."
           : msg
       );
     } finally {
@@ -319,17 +460,22 @@ export function ResumeStudioApp() {
     flash("Applied verified rewrite.");
   };
 
-  const handleTranslateResume = async () => {
-    if (data.language !== "hi" && data.language !== "ur" && data.language !== "en") {
-      flash("AI translation is enabled for English, Hindi, and Urdu.");
+  const handleCreateTranslatedCopy = async () => {
+    const targetLang = data.language;
+    if (targetLang !== "hi" && targetLang !== "ur" && targetLang !== "en") {
+      flash("AI copy translation supports English, Hindi, and Urdu.");
+      return;
+    }
+    if (!atsReport.hasResumeData) {
+      flash("Add your resume content first before translating.");
       return;
     }
     setTranslating(true);
     try {
       const bullets = data.experience.flatMap((e) => e.bullets);
-      const atsSummary = `Parseability ${atsReport.parseabilityScore}/100, Job Match ${atsReport.jobMatchScore}/100, Content Impact ${atsReport.contentImpactScore}/100, ATS Risk: ${atsReport.atsRisk}.`;
+      const atsSummary = `Parseability ${atsReport.parseabilityScore ?? "N/A"}/100, Job Match ${atsReport.jobMatchScore ?? "Unavailable"}, Content Impact ${atsReport.contentImpactScore ?? "N/A"}/100, ATS Risk: ${atsReport.atsRisk}.`;
       const translated = await translateStudioContentClient(
-        data.language,
+        targetLang,
         data.summary,
         bullets,
         atsSummary,
@@ -337,10 +483,13 @@ export function ResumeStudioApp() {
       );
 
       let cursor = 0;
-      updateData((prev) => ({
-        ...prev,
-        summary: translated.summary || prev.summary,
-        experience: prev.experience.map((exp) => {
+      const copy: StudioResumeData = {
+        ...data,
+        id: `ver-${Date.now()}`,
+        versionName: `${data.versionName} (${LANGUAGE_LABELS[targetLang].name})`,
+        language: targetLang,
+        summary: translated.summary || data.summary,
+        experience: data.experience.map((exp) => {
           const nextBullets = exp.bullets.map((_, idx) => {
             const val = translated.bullets[cursor + idx];
             return val || exp.bullets[idx];
@@ -348,11 +497,18 @@ export function ResumeStudioApp() {
           cursor += exp.bullets.length;
           return { ...exp, bullets: nextBullets };
         }),
-      }));
+      };
+
+      const nextList = [copy, ...versions];
+      persistVersions(nextList);
+      setActiveVersionId(copy.id);
       setTranslatedAtsNote(translated.atsFeedbackTranslated);
-      flash(
-        `Translated resume & ATS feedback to ${LANGUAGE_LABELS[data.language].name}.`
+      recordActivity(
+        "TRANSLATION_CREATED",
+        "Completed",
+        `Created translated copy "${copy.versionName}".`
       );
+      flash(`Created separate translated copy "${copy.versionName}".`);
     } catch (err) {
       const msg = err instanceof Error ? err.message : "Translation failed.";
       flash(
@@ -367,13 +523,14 @@ export function ResumeStudioApp() {
 
   const handleDiagnoseActivity = async () => {
     setDiagnosing(true);
+    const recentEvt = activityLog[0];
     const contextSummary = [
       `Active Version: ${data.versionName} (${data.template})`,
       `AI Provider: ${aiConfig.provider} (Gemini Key Set: ${Boolean(aiConfig.geminiKey.trim())})`,
-      `Name: ${atsReport.detectedEntities.name || "Missing"}, Email: ${atsReport.detectedEntities.email || "Missing"}, Phone: ${atsReport.detectedEntities.phone || "Missing"}`,
-      `Sections Filled: ${atsReport.detectedEntities.sections.join(", ") || "None"}`,
-      `Scores -> Parseability: ${atsReport.parseabilityScore}, Job Match: ${atsReport.jobMatchScore}, Keyword Coverage: ${atsReport.keywordCoverageScore}, Impact: ${atsReport.contentImpactScore}, Risk: ${atsReport.atsRisk}`,
-      `JD Provided: ${jobDescription.trim().length > 0 ? "Yes" : "No"}`,
+      `Last Activity: ${recentEvt ? `${recentEvt.type} (${recentEvt.state}) - ${recentEvt.detail}` : "None yet"}`,
+      `Has Resume Data: ${atsReport.hasResumeData}`,
+      `Has Job Description: ${atsReport.hasJobDescription}`,
+      `Export Validation: PDF=${atsReport.exportValidation.pdfTextExtraction}, Contact=${atsReport.exportValidation.contactDetection}`,
     ].join("\n");
 
     const hasAi =
@@ -381,27 +538,26 @@ export function ResumeStudioApp() {
 
     if (!hasAi) {
       const steps: string[] = [];
-      if (!atsReport.detectedEntities.name || !atsReport.detectedEntities.email) {
+      if (!atsReport.hasResumeData) {
         steps.push(
-          "1. Fill in your Full Name, Email, and Phone in Personal Details (or import your PDF/DOCX)."
+          "1. Your Career Vault and Resume are currently empty. Import a PDF/DOCX/LinkedIn profile or enter your Personal Details."
+        );
+      } else if (!atsReport.exportValidation.contactDetection) {
+        steps.push(
+          "1. Add both a valid Email and Phone number so ATS Contact Detection passes."
         );
       }
-      if (atsReport.detectedEntities.sections.length < 3) {
+      if (!atsReport.hasJobDescription) {
         steps.push(
-          "2. Add at least Work Experience/Projects, Skills, and Education."
-        );
-      }
-      if (!jobDescription.trim()) {
-        steps.push(
-          "3. Paste a target Job Description in the ATS Checker tab to unlock weighted keyword matching."
+          "2. Paste a target Job Description in the ATS Simulator tab to calculate Job Match."
         );
       }
       steps.push(
-        "4. Add a free Gemini API key in MailVet's bottom-left Keys & Setup Guide to enable AI grounded rewrites and Hindi/Urdu translation."
+        "3. Add a free Gemini API key in MailVet's bottom-left Keys & Setup Guide for AI grounded rewrites and Hindi/Urdu translation."
       );
       setDiagnosisResult({
         diagnosis:
-          "Diagnostic completed locally (no API key needed for basic checks).",
+          "Local state inspection completed (no external AI key required for basic checks).",
         stepsToFix: steps,
       });
       setDiagnosing(false);
@@ -432,7 +588,25 @@ export function ResumeStudioApp() {
     URL.revokeObjectURL(url);
   };
 
+  const handleExportPdf = () => {
+    if (!atsReport.hasResumeData) {
+      flash("Cannot export an empty resume. Add your career data first.");
+      return;
+    }
+    recordActivity(
+      "PDF_EXPORT_STARTED",
+      "Completed",
+      `Triggered text-selectable PDF print export for "${data.versionName}".`
+    );
+    setRightTab("visual");
+    setTimeout(() => window.print(), 80);
+  };
+
   const handleExportTxt = () => {
+    if (!atsReport.hasResumeData) {
+      flash("Add your resume data first before exporting .txt.");
+      return;
+    }
     downloadBlob(
       resumeDataToRawAtsText(data),
       "mailvet-ats-resume.txt",
@@ -441,6 +615,10 @@ export function ResumeStudioApp() {
   };
 
   const handleExportWord = () => {
+    if (!atsReport.hasResumeData) {
+      flash("Add your resume data first before exporting .doc.");
+      return;
+    }
     const html = `<html><head><meta charset="utf-8"><title>${data.personal.fullName || "Resume"}</title></head><body style="font-family:Arial,sans-serif;line-height:1.5;"><pre style="font-family:Arial,sans-serif;white-space:pre-wrap;">${resumeDataToRawAtsText(
       data
     )}</pre></body></html>`;
@@ -449,11 +627,40 @@ export function ResumeStudioApp() {
 
   const handleExportJson = () => {
     downloadBlob(
-      JSON.stringify(data, null, 2),
-      "mailvet-resume-backup.json",
+      JSON.stringify({ vault, versions }, null, 2),
+      "mailvet-career-vault-backup.json",
       "application/json"
     );
   };
+
+  const handleWipeStudio = async () => {
+    if (
+      !window.confirm(
+        "Delete all Resume Studio versions, Career Vault entries, and Activity logs from IndexedDB?"
+      )
+    ) {
+      return;
+    }
+    await wipeStudioDb();
+    setVault(EMPTY_CAREER_VAULT);
+    setVersions([EMPTY_STUDIO_RESUME]);
+    setActiveVersionId(EMPTY_STUDIO_RESUME.id);
+    setActivityLog([]);
+    setJobDescription("");
+    flash("Studio IndexedDB Vault wiped cleanly.");
+  };
+
+  const filteredTemplates = TEMPLATE_REGISTRY.filter((t) => {
+    const matchesSearch =
+      !gallerySearch.trim() ||
+      t.name.toLowerCase().includes(gallerySearch.toLowerCase()) ||
+      t.tradeoff.toLowerCase().includes(gallerySearch.toLowerCase());
+    const matchesCat =
+      galleryCategory === "All" ||
+      t.category === galleryCategory ||
+      t.atsRisk === galleryCategory;
+    return matchesSearch && matchesCat;
+  });
 
   const activeTemplateMeta = TEMPLATE_META[data.template];
 
@@ -480,17 +687,25 @@ export function ResumeStudioApp() {
               />
               <div>
                 <h1 className="text-sm font-bold text-[#FAFAFA] sm:text-base">
-                  MailVet Resume Studio &amp; ATS Simulator
+                  Personal Career OS &amp; ATS Simulator
                 </h1>
                 <p className="hidden text-xs text-[#A1A1AA] sm:block">
-                  Zero Fake Defaults &bull; Multi-Version Career Vault &bull;
-                  Weighted ATS Engine
+                  IndexedDB Career Vault &bull; Zero Fake Defaults &bull;
+                  Evidence-Grounded AI
                 </p>
               </div>
             </div>
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              onClick={() => setGalleryOpen(true)}
+              className="inline-flex items-center gap-1.5 rounded-xl border border-[#26262B] bg-[#141417] px-3 py-1.5 text-xs font-medium text-[#FAFAFA] transition hover:border-[#E5C158]/40"
+            >
+              <LayoutGrid className="h-3.5 w-3.5 text-[#E5C158]" />
+              Templates
+            </button>
             <button
               type="button"
               onClick={() => setHelpOpen(true)}
@@ -517,7 +732,7 @@ export function ResumeStudioApp() {
               className="inline-flex items-center gap-1.5 rounded-xl border border-[#26262B] bg-[#141417] px-3 py-1.5 text-xs font-medium text-[#FAFAFA] transition hover:border-[#E5C158]/40"
             >
               <Upload className="h-3.5 w-3.5 text-[#E5C158]" />
-              Import PDF/DOCX
+              Import File
             </button>
             <button
               type="button"
@@ -525,14 +740,11 @@ export function ResumeStudioApp() {
               className="inline-flex items-center gap-1.5 rounded-xl border border-[#26262B] bg-[#141417] px-3 py-1.5 text-xs font-medium text-[#FAFAFA] transition hover:border-[#E5C158]/40"
             >
               <Briefcase className="h-3.5 w-3.5 text-[#E5C158]" />
-              Import LinkedIn
+              LinkedIn Import
             </button>
             <button
               type="button"
-              onClick={() => {
-                setRightTab("visual");
-                setTimeout(() => window.print(), 80);
-              }}
+              onClick={handleExportPdf}
               className="btn-gold-shimmer inline-flex items-center gap-1.5 rounded-xl bg-gradient-to-r from-[#F3D77A] via-[#D4AF37] to-[#B08420] px-3.5 py-1.5 text-xs font-semibold text-[#09090B]"
             >
               <Printer className="h-3.5 w-3.5" />
@@ -560,7 +772,7 @@ export function ResumeStudioApp() {
               className="inline-flex items-center gap-1 rounded-xl border border-[#26262B] bg-[#141417] px-2.5 py-1.5 text-xs font-medium text-[#FAFAFA] hover:border-[#E5C158]/40"
             >
               <FileCode className="h-3.5 w-3.5 text-[#E5C158]" />
-              JSON
+              Backup
             </button>
           </div>
         </div>
@@ -581,11 +793,11 @@ export function ResumeStudioApp() {
             <div className="flex items-start justify-between gap-3">
               <div>
                 <p className="text-xs font-semibold uppercase tracking-wider text-[#E5C158]">
-                  Fact-Grounded AI Suggestion (Review Before Applying)
+                  AI Suggestion &bull; Fact-Grounded Review
                 </p>
                 <p className="mt-1 text-xs text-[#A1A1AA]">
-                  <strong>Why:</strong> {pendingRewrite.suggestion.reason} &bull;{" "}
-                  <strong>Source Evidence:</strong> &ldquo;
+                  <strong>Reason:</strong> {pendingRewrite.suggestion.reason}{" "}
+                  &bull; <strong>Source Evidence:</strong> &ldquo;
                   {pendingRewrite.suggestion.sourceEvidence}&rdquo;
                 </p>
               </div>
@@ -601,13 +813,13 @@ export function ResumeStudioApp() {
             <div className="mt-3 grid grid-cols-1 gap-3 md:grid-cols-2">
               <div className="rounded-xl border border-[#26262B] bg-[#141417] p-3 text-xs text-[#A1A1AA]">
                 <span className="mb-1 block font-semibold text-[#FAFAFA]">
-                  Original:
+                  Actual Data (Original):
                 </span>
                 {pendingRewrite.suggestion.original}
               </div>
               <div className="rounded-xl border border-[#E5C158]/30 bg-[#141417] p-3 text-xs text-[#FAFAFA]">
                 <span className="mb-1 block font-semibold text-[#E5C158]">
-                  Suggested:
+                  AI Suggestion:
                 </span>
                 {pendingRewrite.isEditing ? (
                   <textarea
@@ -664,7 +876,12 @@ export function ResumeStudioApp() {
           [
             { id: "editor", label: "1. Builder" },
             { id: "preview", label: "2. Preview" },
-            { id: "ats", label: `3. ATS (${atsReport.jobMatchScore}%)` },
+            {
+              id: "ats",
+              label: atsReport.hasResumeData
+                ? `3. ATS (${atsReport.parseabilityScore}%)`
+                : "3. ATS",
+            },
           ] as const
         ).map((tab) => (
           <button
@@ -688,27 +905,52 @@ export function ResumeStudioApp() {
 
       {/* Main 2-Pane Studio Workspace */}
       <main className="mx-auto grid max-w-[1600px] grid-cols-1 gap-6 p-4 print:block print:p-0 sm:p-6 lg:grid-cols-12">
-        {/* LEFT: Career Vault Versions + Modular Editor */}
+        {/* LEFT: Career Vault + Resume Versions + Modular Editor */}
         <div
           className={`space-y-5 print:hidden lg:col-span-5 ${
             mobilePane === "editor" ? "block" : "hidden lg:block"
           }`}
         >
-          {/* Multi-Version Switcher */}
+          {/* Central Career Vault + Multi-Version Switcher */}
           <section className="rounded-2xl border border-[#26262B] bg-[#0E0E10] p-4">
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <span className="text-xs font-semibold uppercase tracking-wider text-[#E5C158]">
-                Resume Versions ({versions.length})
+              <span className="inline-flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-[#E5C158]">
+                <Database className="h-3.5 w-3.5" />
+                Career Vault &amp; Versions ({versions.length})
               </span>
-              <button
-                type="button"
-                onClick={handleCreateVersion}
-                className="inline-flex items-center gap-1 rounded-lg border border-[#26262B] bg-[#141417] px-2.5 py-1 text-xs font-medium text-[#FAFAFA] hover:border-[#E5C158]/40"
-              >
-                <Plus className="h-3.5 w-3.5 text-[#E5C158]" />
-                New Version
-              </button>
+              <div className="flex flex-wrap gap-1.5">
+                <button
+                  type="button"
+                  onClick={() => void handleSaveToCareerVault()}
+                  className="rounded-lg border border-[#E5C158]/35 bg-[#141417] px-2.5 py-1 text-[11px] font-medium text-[#E5C158] hover:border-[#E5C158]"
+                >
+                  Save to Vault
+                </button>
+                <button
+                  type="button"
+                  onClick={handleLoadFromCareerVault}
+                  className="rounded-lg border border-[#26262B] bg-[#141417] px-2.5 py-1 text-[11px] font-medium text-[#FAFAFA] hover:border-[#3F3F46]"
+                >
+                  Reuse Vault
+                </button>
+                <button
+                  type="button"
+                  onClick={handleCreateVersion}
+                  className="inline-flex items-center gap-1 rounded-lg border border-[#26262B] bg-[#141417] px-2.5 py-1 text-[11px] font-medium text-[#FAFAFA] hover:border-[#E5C158]/40"
+                >
+                  <Plus className="h-3 w-3 text-[#E5C158]" />
+                  New Version
+                </button>
+              </div>
             </div>
+
+            {!vault.updatedAt && !atsReport.hasResumeData && (
+              <p className="mt-2.5 rounded-lg border border-[#26262B] bg-[#141417] px-3 py-2 text-xs text-[#A1A1AA]">
+                Your Career Vault is empty. Add your education, experience,
+                projects, skills, or certifications below—or import a document.
+              </p>
+            )}
+
             <div className="mt-2.5 flex flex-wrap gap-1.5">
               {versions.map((v) => (
                 <button
@@ -735,7 +977,7 @@ export function ResumeStudioApp() {
                 Template, Palette &amp; Language
               </div>
               <span className="rounded-full border border-[#E5C158]/40 bg-[#141417] px-2.5 py-0.5 text-[11px] font-semibold text-[#E5C158]">
-                {activeTemplateMeta.atsClass}
+                {activeTemplateMeta.atsRisk}
               </span>
             </div>
 
@@ -750,17 +992,20 @@ export function ResumeStudioApp() {
                 </label>
                 <select
                   value={data.template}
-                  onChange={(e) =>
-                    updateData((p) => ({
-                      ...p,
-                      template: e.target.value as StudioTemplateId,
-                    }))
-                  }
+                  onChange={(e) => {
+                    const nextTpl = e.target.value as StudioTemplateId;
+                    updateData((p) => ({ ...p, template: nextTpl }));
+                    recordActivity(
+                      "TEMPLATE_CHANGED",
+                      "Completed",
+                      `Switched template to ${TEMPLATE_META[nextTpl].name}.`
+                    );
+                  }}
                   className="w-full rounded-xl border border-[#2A2A30] bg-[#141417] px-3 py-2 text-xs text-[#FAFAFA]"
                 >
-                  {Object.entries(TEMPLATE_META).map(([id, meta]) => (
-                    <option key={id} value={id}>
-                      {meta.name} ({meta.atsClass})
+                  {TEMPLATE_REGISTRY.map((meta) => (
+                    <option key={meta.id} value={meta.id}>
+                      {meta.name} ({meta.atsRisk})
                     </option>
                   ))}
                 </select>
@@ -791,7 +1036,7 @@ export function ResumeStudioApp() {
               <div>
                 <label className="mb-1 flex items-center gap-1 text-xs text-[#A1A1AA]">
                   <Globe className="h-3 w-3 text-[#E5C158]" />
-                  Language (English Default / Hindi / Urdu)
+                  Resume Language
                 </label>
                 <select
                   value={data.language}
@@ -815,7 +1060,7 @@ export function ResumeStudioApp() {
                 <button
                   type="button"
                   disabled={translating}
-                  onClick={() => void handleTranslateResume()}
+                  onClick={() => void handleCreateTranslatedCopy()}
                   className="inline-flex w-full items-center justify-center gap-1.5 rounded-xl border border-[#E5C158]/40 bg-[#141417] px-3 py-2 text-xs font-semibold text-[#E5C158] hover:border-[#E5C158] disabled:opacity-50"
                 >
                   {translating ? (
@@ -823,13 +1068,13 @@ export function ResumeStudioApp() {
                   ) : (
                     <Sparkles className="h-3.5 w-3.5" />
                   )}
-                  AI Translate to {LANGUAGE_LABELS[data.language].name}
+                  Create Translated Copy
                 </button>
               </div>
             </div>
           </section>
 
-          {/* Flexible Section Arrangement */}
+          {/* Modular Section Order & Visibility */}
           <section className="rounded-2xl border border-[#26262B] bg-[#0E0E10] p-5">
             <p className="mb-3 text-sm font-semibold text-[#FAFAFA]">
               Modular Section Order &amp; Visibility
@@ -886,11 +1131,16 @@ export function ResumeStudioApp() {
             </div>
           </section>
 
-          {/* Personal Info */}
+          {/* Personal Info (Actual Data) */}
           <section className="rounded-2xl border border-[#26262B] bg-[#0E0E10] p-5">
-            <p className="mb-3 text-sm font-semibold text-[#FAFAFA]">
-              Personal Details
-            </p>
+            <div className="mb-3 flex items-center justify-between">
+              <p className="text-sm font-semibold text-[#FAFAFA]">
+                Personal Details
+              </p>
+              <span className="rounded bg-[#141417] px-2 py-0.5 text-[10px] font-medium text-[#A1A1AA]">
+                Actual Data
+              </span>
+            </div>
             <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
               {(
                 [
@@ -920,7 +1170,7 @@ export function ResumeStudioApp() {
             </div>
           </section>
 
-          {/* Summary + Grounded AI Polish */}
+          {/* Summary + Grounded AI Suggest */}
           <section className="rounded-2xl border border-[#26262B] bg-[#0E0E10] p-5">
             <div className="mb-2 flex items-center justify-between">
               <p className="text-sm font-semibold text-[#FAFAFA]">
@@ -965,7 +1215,7 @@ export function ResumeStudioApp() {
               </p>
               <button
                 type="button"
-                onClick={() =>
+                onClick={() => {
                   updateData((p) => ({
                     ...p,
                     experience: [
@@ -980,8 +1230,13 @@ export function ResumeStudioApp() {
                         bullets: [""],
                       },
                     ],
-                  }))
-                }
+                  }));
+                  recordActivity(
+                    "SECTION_ADDED",
+                    "Completed",
+                    "Added a new Work Experience entry."
+                  );
+                }}
                 className="inline-flex items-center gap-1 rounded-lg border border-[#26262B] bg-[#141417] px-2.5 py-1 text-xs font-medium text-[#E5C158] hover:border-[#E5C158]/40"
               >
                 <Plus className="h-3.5 w-3.5" />
@@ -991,8 +1246,8 @@ export function ResumeStudioApp() {
 
             {data.experience.length === 0 ? (
               <p className="text-xs text-[#71717A]">
-                No experience added yet. Click &ldquo;+ Add Role&rdquo; to enter
-                your real work or internship history.
+                No experience added yet. Add your first experience entry to
+                begin building your Career Vault.
               </p>
             ) : (
               <div className="space-y-4">
@@ -1155,7 +1410,7 @@ export function ResumeStudioApp() {
             )}
           </section>
 
-          {/* Skills, Education, Certifications, Languages */}
+          {/* Skills, Education, Certifications & Wipe */}
           <section className="space-y-4 rounded-2xl border border-[#26262B] bg-[#0E0E10] p-5">
             <div>
               <label className="mb-1.5 block text-sm font-semibold text-[#FAFAFA]">
@@ -1164,7 +1419,7 @@ export function ResumeStudioApp() {
               <input
                 type="text"
                 value={data.skills.join(", ")}
-                placeholder="e.g. TypeScript, React, Python, SQL"
+                placeholder="Enter your real technical and soft skills..."
                 onChange={(e) =>
                   updateData((p) => ({
                     ...p,
@@ -1205,100 +1460,97 @@ export function ResumeStudioApp() {
                   + Add Education
                 </button>
               </div>
-              <div className="space-y-2">
-                {data.education.map((edu) => (
-                  <div
-                    key={edu.id}
-                    className="grid grid-cols-1 gap-2 rounded-xl border border-[#26262B] bg-[#141417] p-3 sm:grid-cols-2"
-                  >
-                    <input
-                      type="text"
-                      value={edu.degree}
-                      placeholder="Degree (e.g. B.Tech CSE)"
-                      onChange={(e) =>
-                        updateData((p) => ({
-                          ...p,
-                          education: p.education.map((x) =>
-                            x.id === edu.id
-                              ? { ...x, degree: e.target.value }
-                              : x
-                          ),
-                        }))
-                      }
-                      className="rounded-lg border border-[#2A2A30] bg-[#0E0E10] px-2.5 py-1.5 text-xs text-[#FAFAFA]"
-                    />
-                    <input
-                      type="text"
-                      value={edu.institution}
-                      placeholder="University / College"
-                      onChange={(e) =>
-                        updateData((p) => ({
-                          ...p,
-                          education: p.education.map((x) =>
-                            x.id === edu.id
-                              ? { ...x, institution: e.target.value }
-                              : x
-                          ),
-                        }))
-                      }
-                      className="rounded-lg border border-[#2A2A30] bg-[#0E0E10] px-2.5 py-1.5 text-xs text-[#FAFAFA]"
-                    />
-                    <input
-                      type="text"
-                      value={edu.year}
-                      placeholder="Graduation Year (e.g. 2026)"
-                      onChange={(e) =>
-                        updateData((p) => ({
-                          ...p,
-                          education: p.education.map((x) =>
-                            x.id === edu.id ? { ...x, year: e.target.value } : x
-                          ),
-                        }))
-                      }
-                      className="rounded-lg border border-[#2A2A30] bg-[#0E0E10] px-2.5 py-1.5 text-xs text-[#FAFAFA]"
-                    />
-                    <input
-                      type="text"
-                      value={edu.details}
-                      placeholder="CGPA / Honors (optional)"
-                      onChange={(e) =>
-                        updateData((p) => ({
-                          ...p,
-                          education: p.education.map((x) =>
-                            x.id === edu.id
-                              ? { ...x, details: e.target.value }
-                              : x
-                          ),
-                        }))
-                      }
-                      className="rounded-lg border border-[#2A2A30] bg-[#0E0E10] px-2.5 py-1.5 text-xs text-[#FAFAFA]"
-                    />
-                  </div>
-                ))}
-              </div>
+              {data.education.length === 0 ? (
+                <p className="text-xs text-[#71717A]">No education added yet.</p>
+              ) : (
+                <div className="space-y-2">
+                  {data.education.map((edu) => (
+                    <div
+                      key={edu.id}
+                      className="grid grid-cols-1 gap-2 rounded-xl border border-[#26262B] bg-[#141417] p-3 sm:grid-cols-2"
+                    >
+                      <input
+                        type="text"
+                        value={edu.degree}
+                        placeholder="Degree"
+                        onChange={(e) =>
+                          updateData((p) => ({
+                            ...p,
+                            education: p.education.map((x) =>
+                              x.id === edu.id
+                                ? { ...x, degree: e.target.value }
+                                : x
+                            ),
+                          }))
+                        }
+                        className="rounded-lg border border-[#2A2A30] bg-[#0E0E10] px-2.5 py-1.5 text-xs text-[#FAFAFA]"
+                      />
+                      <input
+                        type="text"
+                        value={edu.institution}
+                        placeholder="University / College"
+                        onChange={(e) =>
+                          updateData((p) => ({
+                            ...p,
+                            education: p.education.map((x) =>
+                              x.id === edu.id
+                                ? { ...x, institution: e.target.value }
+                                : x
+                            ),
+                          }))
+                        }
+                        className="rounded-lg border border-[#2A2A30] bg-[#0E0E10] px-2.5 py-1.5 text-xs text-[#FAFAFA]"
+                      />
+                      <input
+                        type="text"
+                        value={edu.year}
+                        placeholder="Year"
+                        onChange={(e) =>
+                          updateData((p) => ({
+                            ...p,
+                            education: p.education.map((x) =>
+                              x.id === edu.id
+                                ? { ...x, year: e.target.value }
+                                : x
+                            ),
+                          }))
+                        }
+                        className="rounded-lg border border-[#2A2A30] bg-[#0E0E10] px-2.5 py-1.5 text-xs text-[#FAFAFA]"
+                      />
+                      <input
+                        type="text"
+                        value={edu.details}
+                        placeholder="GPA / Honors (optional)"
+                        onChange={(e) =>
+                          updateData((p) => ({
+                            ...p,
+                            education: p.education.map((x) =>
+                              x.id === edu.id
+                                ? { ...x, details: e.target.value }
+                                : x
+                            ),
+                          }))
+                        }
+                        className="rounded-lg border border-[#2A2A30] bg-[#0E0E10] px-2.5 py-1.5 text-xs text-[#FAFAFA]"
+                      />
+                    </div>
+                  ))}
+                </div>
+              )}
             </div>
 
-            <div>
-              <label className="mb-1.5 block text-sm font-semibold text-[#FAFAFA]">
-                Certifications (one per line)
-              </label>
-              <textarea
-                rows={2}
-                value={data.certifications.join("\n")}
-                placeholder="e.g. AWS Certified Cloud Practitioner"
-                onChange={(e) =>
-                  updateData((p) => ({
-                    ...p,
-                    certifications: e.target.value.split("\n"),
-                  }))
-                }
-                className="w-full rounded-xl border border-[#2A2A30] bg-[#141417] p-2.5 text-xs text-[#FAFAFA]"
-              />
-            </div>
+            <button
+              type="button"
+              onClick={() => void handleWipeStudio()}
+              className="inline-flex w-full items-center justify-center gap-1.5 rounded-xl border border-rose-500/30 bg-rose-950/20 py-2 text-xs font-medium text-rose-300 transition hover:bg-rose-950/40"
+            >
+              <Trash2 className="h-3.5 w-3.5" />
+              Delete All Studio &amp; Vault Data
+            </button>
           </section>
         </div>
 
-        {/* RIGHT: Visual Preview, Raw ATS Stream & Multi-Dimensional ATS Simulator */}
+        {/* RIGHT: Visual Preview, Raw ATS Stream, ATS Simulator & Activity Dashboard */}
         <div
           className={`space-y-5 lg:col-span-7 print:col-span-12 print:block ${
             mobilePane !== "editor" ? "block" : "hidden lg:block"
@@ -1309,7 +1561,7 @@ export function ResumeStudioApp() {
               <button
                 type="button"
                 onClick={() => setRightTab("visual")}
-                className={`rounded-xl border px-3.5 py-2 text-xs font-semibold transition ${
+                className={`rounded-xl border px-3 py-2 text-xs font-semibold transition ${
                   rightTab === "visual"
                     ? "border-[#E5C158]/50 bg-[#18181B] text-[#FAFAFA]"
                     : "border-[#26262B] bg-[#141417] text-[#A1A1AA]"
@@ -1320,7 +1572,7 @@ export function ResumeStudioApp() {
               <button
                 type="button"
                 onClick={() => setRightTab("raw-ats")}
-                className={`rounded-xl border px-3.5 py-2 text-xs font-semibold transition ${
+                className={`rounded-xl border px-3 py-2 text-xs font-semibold transition ${
                   rightTab === "raw-ats"
                     ? "border-[#E5C158]/50 bg-[#18181B] text-[#FAFAFA]"
                     : "border-[#26262B] bg-[#141417] text-[#A1A1AA]"
@@ -1331,36 +1583,103 @@ export function ResumeStudioApp() {
               <button
                 type="button"
                 onClick={() => setRightTab("checker")}
-                className={`inline-flex items-center gap-1.5 rounded-xl border px-3.5 py-2 text-xs font-semibold transition ${
+                className={`inline-flex items-center gap-1.5 rounded-xl border px-3 py-2 text-xs font-semibold transition ${
                   rightTab === "checker"
                     ? "border-[#E5C158]/50 bg-[#18181B] text-[#E5C158]"
                     : "border-[#26262B] bg-[#141417] text-[#A1A1AA]"
                 }`}
               >
                 <Target className="h-3.5 w-3.5" />
-                ATS Simulator &amp; Evidence ({atsReport.jobMatchScore}%)
+                ATS Simulator
+              </button>
+              <button
+                type="button"
+                onClick={() => setRightTab("activity")}
+                className={`inline-flex items-center gap-1.5 rounded-xl border px-3 py-2 text-xs font-semibold transition ${
+                  rightTab === "activity"
+                    ? "border-[#E5C158]/50 bg-[#18181B] text-[#E5C158]"
+                    : "border-[#26262B] bg-[#141417] text-[#A1A1AA]"
+                }`}
+              >
+                <Activity className="h-3.5 w-3.5" />
+                Activity ({activityLog.length})
               </button>
             </div>
 
             <span className="inline-flex items-center gap-1.5 text-xs text-[#A1A1AA]">
               <ShieldCheck className="h-4 w-4 text-[#E5C158]" />
-              Actual Data Only
+              IndexedDB Local
             </span>
           </div>
 
-          {rightTab === "checker" ? (
+          {rightTab === "activity" ? (
+            <section className="rounded-2xl border border-[#26262B] bg-[#0E0E10] p-5 print:hidden">
+              <h2 className="text-base font-semibold text-[#FAFAFA]">
+                Personal Activity Dashboard
+              </h2>
+              <p className="mt-1 text-xs text-[#A1A1AA]">
+                Tracks only real user and system workflow events (zero fake
+                charts or statistics).
+              </p>
+
+              {activityLog.length === 0 ? (
+                <div className="mt-4 rounded-xl border border-dashed border-[#26262B] bg-[#141417] p-6 text-center text-xs text-[#A1A1AA]">
+                  No activity has been recorded yet. Create or import a resume
+                  to begin.
+                </div>
+              ) : (
+                <div className="mt-4 space-y-2">
+                  {activityLog.map((ev) => (
+                    <div
+                      key={ev.id}
+                      className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[#26262B] bg-[#141417] px-3.5 py-2.5 text-xs"
+                    >
+                      <div>
+                        <span className="font-mono font-semibold text-[#E5C158]">
+                          {ev.type}
+                        </span>
+                        <span className="ml-2 text-[#D4D4D8]">{ev.detail}</span>
+                      </div>
+                      <div className="flex items-center gap-2">
+                        <span
+                          className={`rounded-full px-2 py-0.5 text-[10px] font-semibold ${
+                            ev.state === "Completed"
+                              ? "bg-emerald-950/50 text-emerald-300"
+                              : ev.state === "Failed"
+                                ? "bg-rose-950/50 text-rose-300"
+                                : "bg-amber-950/50 text-[#E5C158]"
+                          }`}
+                        >
+                          {ev.state}
+                        </span>
+                        <span className="text-[10px] text-[#71717A]">
+                          {new Date(ev.timestamp).toLocaleTimeString()}
+                        </span>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </section>
+          ) : rightTab === "checker" ? (
             <div className="space-y-5 print:hidden">
+              {/* Simulated ATS Disclaimer */}
+              <div className="rounded-xl border border-[#E5C158]/35 bg-[#141417] px-4 py-3 text-xs text-[#F3D77A]">
+                <strong>Note:</strong> This is a simulated ATS and resume
+                analysis. It is not the actual score generated by an
+                employer&apos;s ATS.
+              </div>
+
               {/* Target JD Input */}
               <section className="rounded-2xl border border-[#26262B] bg-[#0E0E10] p-5">
                 <label className="mb-2 block text-sm font-semibold text-[#FAFAFA]">
-                  Paste Target Job Description (Weighted Keyword &amp; Context
-                  Verification)
+                  Target Job Description (Optional)
                 </label>
                 <textarea
                   rows={4}
                   value={jobDescription}
                   onChange={(e) => setJobDescription(e.target.value)}
-                  placeholder="Paste any real Job Description here to compute weighted match (Required=5, Preferred=3, Soft=1), synonym mapping (AWS ↔ Amazon Web Services), and context evidence..."
+                  placeholder="Paste an actual Job Description here to calculate Job Match Score and weighted keyword evidence..."
                   className="w-full rounded-xl border border-[#2A2A30] bg-[#141417] p-3 text-xs leading-relaxed text-[#FAFAFA] placeholder:text-[#71717A] focus:border-[#E5C158]/50 focus:outline-none"
                 />
                 {translatedAtsNote && (
@@ -1370,174 +1689,171 @@ export function ResumeStudioApp() {
                 )}
               </section>
 
-              {/* Multi-Dimensional Score Cards */}
-              <section className="grid grid-cols-2 gap-3 sm:grid-cols-5">
-                {[
-                  {
-                    label: "Parseability",
-                    val: `${atsReport.parseabilityScore}/100`,
-                  },
-                  { label: "Job Match", val: `${atsReport.jobMatchScore}/100` },
-                  {
-                    label: "Keywords",
-                    val: `${atsReport.keywordCoverageScore}/100`,
-                  },
-                  {
-                    label: "Content Impact",
-                    val: `${atsReport.contentImpactScore}/100`,
-                  },
-                  { label: "ATS Risk", val: atsReport.atsRisk },
-                ].map((metric) => (
-                  <div
-                    key={metric.label}
-                    className="rounded-2xl border border-[#26262B] bg-[#0E0E10] p-3.5 text-center"
-                  >
-                    <p className="text-xl font-bold text-[#E5C158]">
-                      {metric.val}
-                    </p>
-                    <p className="mt-1 text-[11px] text-[#A1A1AA]">
-                      {metric.label}
-                    </p>
-                  </div>
-                ))}
-              </section>
-
-              {/* Transparent Parser Simulation (Detected Entities) */}
-              <section className="rounded-2xl border border-[#26262B] bg-[#0E0E10] p-5">
-                <p className="mb-3 text-sm font-semibold text-[#FAFAFA]">
-                  ATS Parser Simulation — What Automated Systems Detect
-                </p>
-                <div className="grid grid-cols-1 gap-2.5 text-xs sm:grid-cols-3">
-                  <div className="rounded-xl border border-[#26262B] bg-[#141417] p-3">
-                    <span className="text-[#A1A1AA]">Detected Name:</span>{" "}
-                    <strong className="text-[#FAFAFA]">
-                      {atsReport.detectedEntities.name || "Missing"}
-                    </strong>
-                  </div>
-                  <div className="rounded-xl border border-[#26262B] bg-[#141417] p-3">
-                    <span className="text-[#A1A1AA]">Detected Email:</span>{" "}
-                    <strong className="text-[#FAFAFA]">
-                      {atsReport.detectedEntities.email || "Missing"}
-                    </strong>
-                  </div>
-                  <div className="rounded-xl border border-[#26262B] bg-[#141417] p-3">
-                    <span className="text-[#A1A1AA]">Detected Phone:</span>{" "}
-                    <strong className="text-[#FAFAFA]">
-                      {atsReport.detectedEntities.phone || "Missing"}
-                    </strong>
-                  </div>
+              {!atsReport.hasResumeData ? (
+                <div className="rounded-2xl border border-dashed border-[#26262B] bg-[#0E0E10] p-8 text-center text-xs text-[#A1A1AA]">
+                  No resume has been analyzed yet. Import a resume or add your
+                  information in the Resume Builder to calculate real scores.
                 </div>
-                <p className="mt-2.5 text-xs text-[#A1A1AA]">
-                  <strong>Detected Sections:</strong>{" "}
-                  {atsReport.detectedEntities.sections.length > 0
-                    ? atsReport.detectedEntities.sections.join(", ")
-                    : "None yet"}
-                </p>
-              </section>
-
-              {/* Context-Verified Keyword Evidence */}
-              <section className="rounded-2xl border border-[#26262B] bg-[#0E0E10] p-5">
-                <p className="mb-3 text-sm font-semibold text-[#FAFAFA]">
-                  Keyword Evidence &amp; Context Verification
-                </p>
-                {atsReport.keywordEvidence.length === 0 ? (
-                  <p className="text-xs text-[#A1A1AA]">
-                    Add skills or paste a Job Description above to inspect
-                    weighted keyword evidence.
-                  </p>
-                ) : (
-                  <div className="space-y-2">
-                    {atsReport.keywordEvidence.map((item) => (
+              ) : (
+                <>
+                  {/* Multi-Dimensional Score Cards */}
+                  <section className="grid grid-cols-2 gap-3 sm:grid-cols-5">
+                    {[
+                      {
+                        label: "Parseability",
+                        val: `${atsReport.parseabilityScore}/100`,
+                      },
+                      {
+                        label: "Job Match",
+                        val:
+                          atsReport.jobMatchScore !== null
+                            ? `${atsReport.jobMatchScore}/100`
+                            : "Unavailable",
+                      },
+                      {
+                        label: "Keywords",
+                        val:
+                          atsReport.keywordCoverageScore !== null
+                            ? `${atsReport.keywordCoverageScore}/100`
+                            : "Unavailable",
+                      },
+                      {
+                        label: "Content Impact",
+                        val: `${atsReport.contentImpactScore}/100`,
+                      },
+                      { label: "ATS Risk", val: atsReport.atsRisk },
+                    ].map((metric) => (
                       <div
-                        key={item.keyword}
-                        className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[#26262B] bg-[#141417] px-3 py-2 text-xs"
+                        key={metric.label}
+                        className="rounded-2xl border border-[#26262B] bg-[#0E0E10] p-3.5 text-center"
                       >
-                        <div className="flex items-center gap-2">
-                          <span className="font-semibold text-[#FAFAFA]">
-                            {item.keyword}
-                          </span>
-                          <span className="rounded bg-[#0E0E10] px-1.5 py-0.5 text-[10px] text-[#A1A1AA]">
-                            {item.tier} ({item.weight} pts)
-                          </span>
-                        </div>
-                        <span
-                          className={`rounded-full px-2 py-0.5 text-[11px] font-medium ${
-                            item.status === "Strong Evidence"
-                              ? "bg-emerald-950/50 text-emerald-300"
-                              : item.status === "Present but Weak"
-                                ? "bg-amber-950/50 text-[#E5C158]"
-                                : item.status === "Potential Stuffing"
-                                  ? "bg-rose-950/50 text-rose-300"
-                                  : "bg-zinc-800 text-zinc-400"
-                          }`}
-                        >
-                          {item.status}
-                        </span>
+                        <p className="text-lg font-bold text-[#E5C158] sm:text-xl">
+                          {metric.val}
+                        </p>
+                        <p className="mt-1 text-[11px] text-[#A1A1AA]">
+                          {metric.label}
+                        </p>
                       </div>
                     ))}
-                  </div>
-                )}
-              </section>
+                  </section>
 
-              {/* Export Validation Checklist */}
-              <section className="rounded-2xl border border-[#26262B] bg-[#0E0E10] p-5">
-                <p className="mb-3 text-sm font-semibold text-[#FAFAFA]">
-                  Pre-Export Validation Checks
-                </p>
-                <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
-                  {[
-                    ["PDF Text Extraction", atsReport.exportValidation.pdfTextExtraction],
-                    ["DOCX / Word Structure", atsReport.exportValidation.docxStructure],
-                    ["Contact Detection", atsReport.exportValidation.contactDetection],
-                    ["Section Detection", atsReport.exportValidation.sectionDetection],
-                    ["Linear Reading Order", atsReport.exportValidation.readingOrder],
-                  ].map(([label, pass]) => (
-                    <div
-                      key={String(label)}
-                      className="flex items-center justify-between rounded-xl border border-[#26262B] bg-[#141417] px-3 py-2 text-xs"
-                    >
-                      <span className="text-[#D4D4D8]">{label}</span>
-                      <span
-                        className={
-                          pass
-                            ? "font-semibold text-emerald-300"
-                            : "font-semibold text-rose-300"
-                        }
-                      >
-                        {pass ? "PASS" : "NEEDS DATA"}
+                  {!atsReport.hasJobDescription && (
+                    <p className="rounded-xl border border-[#26262B] bg-[#141417] px-4 py-2.5 text-xs text-[#A1A1AA]">
+                      Job Match Score unavailable. Add a job description above
+                      to calculate job-specific matching.
+                    </p>
+                  )}
+
+                  {/* Transparent Parser Simulation */}
+                  <section className="rounded-2xl border border-[#26262B] bg-[#0E0E10] p-5">
+                    <div className="mb-3 flex items-center justify-between">
+                      <p className="text-sm font-semibold text-[#FAFAFA]">
+                        ATS Parser Simulation (Calculated Data)
+                      </p>
+                      <span className="rounded bg-[#141417] px-2 py-0.5 text-[10px] text-[#E5C158]">
+                        Reading Order: {atsReport.readingOrder.join(" → ") || "Empty"}
                       </span>
                     </div>
-                  ))}
-                </div>
-              </section>
-
-              {/* Diagnostics List */}
-              {atsReport.checks.length > 0 && (
-                <section className="space-y-2 rounded-2xl border border-[#26262B] bg-[#0E0E10] p-5">
-                  <p className="mb-2 text-sm font-semibold text-[#FAFAFA]">
-                    Detailed Diagnostics
-                  </p>
-                  {atsReport.checks.map((chk) => (
-                    <div
-                      key={chk.id}
-                      className="flex items-start gap-2.5 rounded-xl border border-[#26262B] bg-[#141417] p-3 text-xs"
-                    >
-                      {chk.status === "pass" ? (
-                        <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-emerald-400" />
-                      ) : chk.status === "warn" ? (
-                        <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-[#E5C158]" />
-                      ) : (
-                        <XCircle className="mt-0.5 h-4 w-4 shrink-0 text-rose-400" />
-                      )}
-                      <div>
-                        <p className="font-semibold text-[#FAFAFA]">
-                          {chk.title}
-                        </p>
-                        <p className="mt-0.5 text-[#A1A1AA]">{chk.detail}</p>
+                    <div className="grid grid-cols-1 gap-2.5 text-xs sm:grid-cols-3">
+                      <div className="rounded-xl border border-[#26262B] bg-[#141417] p-3">
+                        <span className="text-[#A1A1AA]">Detected Name:</span>{" "}
+                        <strong className="text-[#FAFAFA]">
+                          {atsReport.detectedEntities.name || "Missing"}
+                        </strong>
+                      </div>
+                      <div className="rounded-xl border border-[#26262B] bg-[#141417] p-3">
+                        <span className="text-[#A1A1AA]">Detected Email:</span>{" "}
+                        <strong className="text-[#FAFAFA]">
+                          {atsReport.detectedEntities.email || "Missing"}
+                        </strong>
+                      </div>
+                      <div className="rounded-xl border border-[#26262B] bg-[#141417] p-3">
+                        <span className="text-[#A1A1AA]">Detected Phone:</span>{" "}
+                        <strong className="text-[#FAFAFA]">
+                          {atsReport.detectedEntities.phone || "Missing"}
+                        </strong>
                       </div>
                     </div>
-                  ))}
-                </section>
+                  </section>
+
+                  {/* Export Validation */}
+                  <section className="rounded-2xl border border-[#26262B] bg-[#0E0E10] p-5">
+                    <p className="mb-3 text-sm font-semibold text-[#FAFAFA]">
+                      Pre-Export Validation
+                    </p>
+                    <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                      {[
+                        [
+                          "PDF Text Extraction",
+                          atsReport.exportValidation.pdfTextExtraction,
+                        ],
+                        [
+                          "DOCX Structure",
+                          atsReport.exportValidation.docxStructure,
+                        ],
+                        [
+                          "Contact Detection",
+                          atsReport.exportValidation.contactDetection,
+                        ],
+                        [
+                          "Section Detection",
+                          atsReport.exportValidation.sectionDetection,
+                        ],
+                        [
+                          "Reading Order",
+                          atsReport.exportValidation.readingOrder,
+                        ],
+                      ].map(([label, pass]) => (
+                        <div
+                          key={String(label)}
+                          className="flex items-center justify-between rounded-xl border border-[#26262B] bg-[#141417] px-3 py-2 text-xs"
+                        >
+                          <span className="text-[#D4D4D8]">{label}</span>
+                          <span
+                            className={
+                              pass
+                                ? "font-semibold text-emerald-300"
+                                : "font-semibold text-rose-300"
+                            }
+                          >
+                            {pass ? "PASS" : "FAIL"}
+                          </span>
+                        </div>
+                      ))}
+                    </div>
+                  </section>
+
+                  {/* Diagnostics */}
+                  {atsReport.checks.length > 0 && (
+                    <section className="space-y-2 rounded-2xl border border-[#26262B] bg-[#0E0E10] p-5">
+                      <p className="mb-2 text-sm font-semibold text-[#FAFAFA]">
+                        Detailed Diagnostics
+                      </p>
+                      {atsReport.checks.map((chk) => (
+                        <div
+                          key={chk.id}
+                          className="flex items-start gap-2.5 rounded-xl border border-[#26262B] bg-[#141417] p-3 text-xs"
+                        >
+                          {chk.status === "pass" ? (
+                            <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-emerald-400" />
+                          ) : chk.status === "warn" ? (
+                            <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-[#E5C158]" />
+                          ) : (
+                            <XCircle className="mt-0.5 h-4 w-4 shrink-0 text-rose-400" />
+                          )}
+                          <div>
+                            <p className="font-semibold text-[#FAFAFA]">
+                              {chk.title}
+                            </p>
+                            <p className="mt-0.5 text-[#A1A1AA]">
+                              {chk.detail}
+                            </p>
+                          </div>
+                        </div>
+                      ))}
+                    </section>
+                  )}
+                </>
               )}
             </div>
           ) : (
@@ -1545,6 +1861,275 @@ export function ResumeStudioApp() {
           )}
         </div>
       </main>
+
+      {/* Template Gallery Modal */}
+      {galleryOpen && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 p-4 backdrop-blur-sm"
+          role="dialog"
+          aria-modal="true"
+        >
+          <div className="flex max-h-[90dvh] w-full max-w-4xl flex-col overflow-hidden rounded-2xl border border-[#26262B] bg-[#0E0E10] shadow-2xl">
+            <div className="flex items-center justify-between border-b border-[#26262B] px-6 py-4">
+              <div className="flex items-center gap-2 text-base font-semibold text-[#FAFAFA]">
+                <LayoutGrid className="h-5 w-5 text-[#E5C158]" />
+                Template Registry &amp; Gallery
+              </div>
+              <button
+                type="button"
+                onClick={() => setGalleryOpen(false)}
+                className="rounded p-1 text-[#A1A1AA] hover:text-[#FAFAFA]"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+            <div className="border-b border-[#26262B] px-6 py-3">
+              <div className="flex flex-wrap gap-2">
+                <input
+                  type="text"
+                  value={gallerySearch}
+                  onChange={(e) => setGallerySearch(e.target.value)}
+                  placeholder="Search templates..."
+                  className="flex-1 rounded-xl border border-[#2A2A30] bg-[#141417] px-3 py-1.5 text-xs text-[#FAFAFA]"
+                />
+                {[
+                  "All",
+                  "ATS Safe",
+                  "ATS Strong",
+                  "Modern Professional",
+                  "Portfolio-Oriented",
+                ].map((cat) => (
+                  <button
+                    key={cat}
+                    type="button"
+                    onClick={() => setGalleryCategory(cat)}
+                    className={`rounded-lg border px-2.5 py-1 text-xs font-medium ${
+                      galleryCategory === cat
+                        ? "border-[#E5C158]/50 bg-[#18181B] text-[#E5C158]"
+                        : "border-[#26262B] bg-[#141417] text-[#A1A1AA]"
+                    }`}
+                  >
+                    {cat}
+                  </button>
+                ))}
+              </div>
+            </div>
+            <div className="grid flex-1 grid-cols-1 gap-4 overflow-y-auto p-6 sm:grid-cols-2">
+              {filteredTemplates.map((tpl) => (
+                <div
+                  key={tpl.id}
+                  className={`rounded-xl border p-4 ${
+                    data.template === tpl.id
+                      ? "border-[#E5C158] bg-[#18181B]"
+                      : "border-[#26262B] bg-[#141417]"
+                  }`}
+                >
+                  <div className="flex items-center justify-between gap-2">
+                    <h3 className="text-sm font-semibold text-[#FAFAFA]">
+                      {tpl.name}
+                    </h3>
+                    <span className="rounded-full border border-[#E5C158]/35 bg-[#0E0E10] px-2 py-0.5 text-[10px] font-semibold text-[#E5C158]">
+                      {tpl.atsRisk}
+                    </span>
+                  </div>
+                  <p className="mt-2 text-xs text-[#A1A1AA]">{tpl.tradeoff}</p>
+                  <p className="mt-2 text-[11px] text-[#71717A]">
+                    Columns: {tpl.supportsColumns ? "Yes" : "No"} &bull;
+                    Graphics: {tpl.supportsGraphics ? "Yes" : "No"} &bull;
+                    Exports: {tpl.supportedExportFormats.join(", ")}
+                  </p>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      updateData((p) => ({ ...p, template: tpl.id }));
+                      setGalleryOpen(false);
+                      recordActivity(
+                        "TEMPLATE_CHANGED",
+                        "Completed",
+                        `Selected ${tpl.name} from Template Gallery.`
+                      );
+                    }}
+                    className="btn-gold-shimmer mt-3 w-full rounded-xl bg-gradient-to-r from-[#F3D77A] via-[#D4AF37] to-[#B08420] py-2 text-xs font-semibold text-[#09090B]"
+                  >
+                    {data.template === tpl.id
+                      ? "Active Template"
+                      : "Use Template"}
+                  </button>
+                </div>
+              ))}
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Review-Before-Import Modal (PDF/DOCX/LinkedIn) */}
+      {pendingImport && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 p-4 backdrop-blur-sm"
+          role="dialog"
+          aria-modal="true"
+        >
+          <div className="flex max-h-[90dvh] w-full max-w-2xl flex-col overflow-hidden rounded-2xl border border-[#26262B] bg-[#0E0E10] shadow-2xl">
+            <div className="flex items-center justify-between border-b border-[#26262B] px-6 py-4">
+              <p className="text-base font-semibold text-[#FAFAFA]">
+                Review Extracted Data Before Importing (
+                {pendingImport.sourceLabel})
+              </p>
+              <button
+                type="button"
+                onClick={() => setPendingImport(null)}
+                className="rounded p-1 text-[#A1A1AA] hover:text-[#FAFAFA]"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+            <div className="flex-1 space-y-3 overflow-y-auto p-6 text-xs">
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                <div>
+                  <label className="mb-1 block text-[#A1A1AA]">
+                    Detected Name
+                  </label>
+                  <input
+                    type="text"
+                    value={pendingImport.draft.personal.fullName}
+                    onChange={(e) =>
+                      setPendingImport((p) =>
+                        p
+                          ? {
+                              ...p,
+                              draft: {
+                                ...p.draft,
+                                personal: {
+                                  ...p.draft.personal,
+                                  fullName: e.target.value,
+                                },
+                              },
+                            }
+                          : p
+                      )
+                    }
+                    className="w-full rounded-xl border border-[#2A2A30] bg-[#141417] px-3 py-2 text-[#FAFAFA]"
+                  />
+                </div>
+                <div>
+                  <label className="mb-1 block text-[#A1A1AA]">
+                    Detected Email
+                  </label>
+                  <input
+                    type="text"
+                    value={pendingImport.draft.personal.email}
+                    onChange={(e) =>
+                      setPendingImport((p) =>
+                        p
+                          ? {
+                              ...p,
+                              draft: {
+                                ...p.draft,
+                                personal: {
+                                  ...p.draft.personal,
+                                  email: e.target.value,
+                                },
+                              },
+                            }
+                          : p
+                      )
+                    }
+                    className="w-full rounded-xl border border-[#2A2A30] bg-[#141417] px-3 py-2 text-[#FAFAFA]"
+                  />
+                </div>
+                <div>
+                  <label className="mb-1 block text-[#A1A1AA]">
+                    Detected Phone
+                  </label>
+                  <input
+                    type="text"
+                    value={pendingImport.draft.personal.phone}
+                    onChange={(e) =>
+                      setPendingImport((p) =>
+                        p
+                          ? {
+                              ...p,
+                              draft: {
+                                ...p.draft,
+                                personal: {
+                                  ...p.draft.personal,
+                                  phone: e.target.value,
+                                },
+                              },
+                            }
+                          : p
+                      )
+                    }
+                    className="w-full rounded-xl border border-[#2A2A30] bg-[#141417] px-3 py-2 text-[#FAFAFA]"
+                  />
+                </div>
+                <div>
+                  <label className="mb-1 block text-[#A1A1AA]">
+                    Detected Skills
+                  </label>
+                  <input
+                    type="text"
+                    value={pendingImport.draft.skills.join(", ")}
+                    onChange={(e) =>
+                      setPendingImport((p) =>
+                        p
+                          ? {
+                              ...p,
+                              draft: {
+                                ...p.draft,
+                                skills: e.target.value
+                                  .split(",")
+                                  .map((s) => s.trim())
+                                  .filter(Boolean),
+                              },
+                            }
+                          : p
+                      )
+                    }
+                    className="w-full rounded-xl border border-[#2A2A30] bg-[#141417] px-3 py-2 text-[#FAFAFA]"
+                  />
+                </div>
+              </div>
+              <div>
+                <label className="mb-1 block text-[#A1A1AA]">
+                  Detected Summary
+                </label>
+                <textarea
+                  rows={3}
+                  value={pendingImport.draft.summary}
+                  onChange={(e) =>
+                    setPendingImport((p) =>
+                      p
+                        ? {
+                            ...p,
+                            draft: { ...p.draft, summary: e.target.value },
+                          }
+                        : p
+                    )
+                  }
+                  className="w-full rounded-xl border border-[#2A2A30] bg-[#141417] p-3 text-[#FAFAFA]"
+                />
+              </div>
+            </div>
+            <div className="flex justify-end gap-2 border-t border-[#26262B] px-6 py-4">
+              <button
+                type="button"
+                onClick={() => setPendingImport(null)}
+                className="rounded-xl border border-[#26262B] bg-[#16161A] px-4 py-2 text-xs font-medium text-[#FAFAFA]"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                onClick={() => void handleApproveImport()}
+                className="btn-gold-shimmer rounded-xl bg-gradient-to-r from-[#F3D77A] via-[#D4AF37] to-[#B08420] px-4 py-2 text-xs font-semibold text-[#09090B]"
+              >
+                Approve &amp; Import into Career Vault
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
 
       {/* LinkedIn Profile Import Modal */}
       {linkedinOpen && (
@@ -1568,15 +2153,15 @@ export function ResumeStudioApp() {
               </button>
             </div>
             <p className="mt-3 text-xs text-[#A1A1AA]">
-              Paste your LinkedIn profile text (or Save-to-PDF text). MailVet
-              extracts your Name, Headline, Contact Info, Summary, and Skills so
-              you can verify them before exporting.
+              Paste your LinkedIn profile content below. You will review and
+              verify every extracted field before importing into your Career
+              Vault.
             </p>
             <textarea
               rows={8}
               value={linkedinDraft}
               onChange={(e) => setLinkedinDraft(e.target.value)}
-              placeholder="Paste your LinkedIn profile content here..."
+              placeholder="Paste your LinkedIn profile text here..."
               className="mt-3 w-full rounded-xl border border-[#2A2A30] bg-[#141417] p-3 text-xs text-[#FAFAFA]"
             />
             <div className="mt-4 flex justify-end gap-2">
@@ -1589,10 +2174,10 @@ export function ResumeStudioApp() {
               </button>
               <button
                 type="button"
-                onClick={handleApplyLinkedinImport}
+                onClick={handleStartLinkedinReview}
                 className="btn-gold-shimmer rounded-xl bg-gradient-to-r from-[#F3D77A] via-[#D4AF37] to-[#B08420] px-4 py-2 text-xs font-semibold text-[#09090B]"
               >
-                Normalize &amp; Import
+                Parse &amp; Review
               </button>
             </div>
           </div>
@@ -1622,15 +2207,14 @@ export function ResumeStudioApp() {
             </div>
 
             <div className="flex-1 space-y-6 overflow-y-auto p-6">
-              {/* Part 1: AI Activity Analyzer */}
               <section className="rounded-xl border border-[#E5C158]/35 bg-[#141417] p-4">
                 <p className="text-sm font-semibold text-[#FAFAFA]">
                   1. Stuck Somewhere? AI Activity Analyzer &amp; Troubleshooter
                 </p>
                 <p className="mt-1 text-xs text-[#A1A1AA]">
-                  Describe what feels stuck (e.g., &ldquo;My ATS score is low&rdquo;,
-                  &ldquo;AI polish needs a key&rdquo;, &ldquo;PDF export check failed&rdquo;)
-                  and MailVet will inspect your current state and give exact steps.
+                  Describe what feels stuck and MailVet will inspect your
+                  current IndexedDB state, activity log, and ATS validation to
+                  suggest exact recovery steps.
                 </p>
                 <div className="mt-3 flex flex-col gap-2 sm:flex-row">
                   <input
@@ -1669,7 +2253,6 @@ export function ResumeStudioApp() {
                 )}
               </section>
 
-              {/* Part 2: Complete Website Overview */}
               <section className="space-y-3 text-xs leading-relaxed text-[#D4D4D8]">
                 <div className="flex items-center gap-2 text-sm font-semibold text-[#FAFAFA]">
                   <Compass className="h-4 w-4 text-[#E5C158]" />
@@ -1681,10 +2264,10 @@ export function ResumeStudioApp() {
                       Tab 1 — Executive Email Analyst
                     </p>
                     <p className="mt-1 text-[#A1A1AA]">
-                      Upload your resume (Panel 1), paste or auto-scan Gmail
-                      emails/WhatsApp forwards (Panel 2), verify photo &amp;
-                      signature locally (Panels 3–4), and get strict eligibility
-                      verdicts, scam detection, and `.ics` calendar deadlines.
+                      Upload your resume, paste or auto-scan Gmail
+                      emails/WhatsApp forwards, verify photo &amp; signature
+                      locally, and get strict eligibility verdicts, scam
+                      detection, and `.ics` calendar deadlines.
                     </p>
                   </div>
                   <div className="rounded-xl border border-[#26262B] bg-[#141417] p-3.5">
@@ -1693,9 +2276,8 @@ export function ResumeStudioApp() {
                     </p>
                     <p className="mt-1 text-[#A1A1AA]">
                       Matches live jobs/internships to your resume, flags
-                      gap-year batch cutoffs, generates truthful ATS-tailored
-                      resumes, and lets you download the free Chrome Auto-Fill
-                      Extension.
+                      gap-year cutoffs, generates truthful ATS-tailored
+                      resumes, and provides the free Chrome Auto-Fill Extension.
                     </p>
                   </div>
                   <div className="rounded-xl border border-[#26262B] bg-[#141417] p-3.5">
@@ -1703,10 +2285,9 @@ export function ResumeStudioApp() {
                       Tab 3 — Upskilling Roadmap
                     </p>
                     <p className="mt-1 text-[#A1A1AA]">
-                      Sign in (18+ / parental consent DPDP compliant), generate
-                      topic roadmaps from missing JD skills, study explanations
-                      &amp; real-life examples, and unlock completion after 2+
-                      minutes of active study.
+                      Generate topic roadmaps from missing JD skills, study
+                      explanations &amp; real-life examples, and unlock
+                      completion after 2+ minutes of active study.
                     </p>
                   </div>
                   <div className="rounded-xl border border-[#26262B] bg-[#141417] p-3.5">
@@ -1714,10 +2295,10 @@ export function ResumeStudioApp() {
                       Resume Studio (/resume-studio)
                     </p>
                     <p className="mt-1 text-[#A1A1AA]">
-                      Build multiple resume versions from zero fake defaults,
-                      switch templates (`ATS Safe` to `Creative`), translate to
-                      Hindi/Urdu, run weighted JD ATS simulation, and export
-                      validated PDF, `.doc`, `.txt`, or JSON.
+                      Store career facts once in your IndexedDB Career Vault,
+                      build multiple versions, inspect Raw ATS reading order,
+                      translate copies to Hindi/Urdu, and export validated PDF,
+                      `.doc`, `.txt`, or JSON.
                     </p>
                   </div>
                 </div>
