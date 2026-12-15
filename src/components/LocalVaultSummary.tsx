@@ -120,6 +120,18 @@ export function LocalVaultSummary({
             </button>
             <button
               type="button"
+              onClick={() => setLanguage("hi")}
+              aria-pressed={lang === "hi"}
+              className={`rounded px-2 py-0.5 text-xs font-medium transition ${
+                lang === "hi"
+                  ? "bg-[#E5C158] text-[#09090B]"
+                  : "text-[#A1A1AA] hover:text-[#FAFAFA]"
+              }`}
+            >
+              हिन्दी
+            </button>
+            <button
+              type="button"
               onClick={() => setLanguage("ur")}
               aria-pressed={lang === "ur"}
               dir="rtl"

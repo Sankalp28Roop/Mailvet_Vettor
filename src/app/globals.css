@@ -233,3 +233,22 @@ html[lang="ur"] .font-mono {
   unicode-bidi: isolate;
   font-family: var(--font-geist-mono), ui-monospace, monospace;
 }
+
+/* Full-site Hindi Devanagari typography */
+html[lang="hi"] body {
+  font-family: var(--font-hindi), var(--font-geist-sans), system-ui, sans-serif;
+  line-height: 1.7;
+}
+
+html[lang="hi"] button,
+html[lang="hi"] input,
+html[lang="hi"] textarea,
+html[lang="hi"] select {
+  font-family: var(--font-hindi), var(--font-geist-sans), system-ui, sans-serif;
+}
+
+html[lang="hi"] code,
+html[lang="hi"] pre,
+html[lang="hi"] .font-mono {
+  font-family: var(--font-geist-mono), ui-monospace, monospace;
+}

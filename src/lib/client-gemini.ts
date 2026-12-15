@@ -391,10 +391,15 @@ export async function classifyOpportunitiesClient(
 
 function appendLanguageInstruction(
   systemPrompt: string,
-  outputLanguage?: "en" | "ur"
+  outputLanguage?: "en" | "hi" | "ur"
 ): string {
-  if (outputLanguage !== "ur") return systemPrompt;
-  return `${systemPrompt}\n\nIMPORTANT LANGUAGE REQUIREMENT: Write all human-readable string values in natural, fluent Urdu (اردو) using Urdu script, while keeping all JSON property keys and enum values (such as eligibility_status, verdict, scam_risk) in English.`;
+  if (outputLanguage === "ur") {
+    return `${systemPrompt}\n\nIMPORTANT LANGUAGE REQUIREMENT: Write all human-readable string values in natural, fluent Urdu (اردو) using Urdu script, while keeping all JSON property keys and enum values (such as eligibility_status, verdict, scam_risk) in English.`;
+  }
+  if (outputLanguage === "hi") {
+    return `${systemPrompt}\n\nIMPORTANT LANGUAGE REQUIREMENT: Write all human-readable string values in natural, fluent Hindi (हिन्दी) using Devanagari script, while keeping all JSON property keys and enum values (such as eligibility_status, verdict, scam_risk) in English.`;
+  }
+  return systemPrompt;
 }
 
 export async function analyzeMessageClient(
@@ -403,7 +408,7 @@ export async function analyzeMessageClient(
   subject: string,
   sender: string,
   config: LocalAiConfig,
-  outputLanguage: "en" | "ur" = "en"
+  outputLanguage: "en" | "hi" | "ur" = "en"
 ): Promise<AnalysisResult> {
   const cleaned = cleanIncomingMessage(emailText);
   const messageSection = [
@@ -507,7 +512,7 @@ export async function tailorResumeClient(
   resumeText: string,
   job: JobListing,
   config: LocalAiConfig,
-  outputLanguage: "en" | "ur" = "en"
+  outputLanguage: "en" | "hi" | "ur" = "en"
 ): Promise<TailoredResumeResult> {
   const prompt = `Tailor the candidate's resume for the target role below.
 
@@ -636,7 +641,7 @@ export async function generateUpskillingRoadmapClient(
   missingSkills: string[],
   resumeText: string,
   config: LocalAiConfig,
-  outputLanguage: "en" | "ur" = "en"
+  outputLanguage: "en" | "hi" | "ur" = "en"
 ): Promise<StudentRoadmap> {
   const prompt = `Create a focused, practical 6-topic upskilling study roadmap for a student/candidate targeting:
 Subject / Target Role: ${subjectOrRole}
@@ -781,7 +786,7 @@ export async function generateTopicLessonClient(
   topicTitle: string,
   topicSummary: string,
   config: LocalAiConfig,
-  outputLanguage: "en" | "ur" = "en"
+  outputLanguage: "en" | "hi" | "ur" = "en"
 ): Promise<TopicLesson> {
   const prompt = `Explain this study topic clearly for a student preparing for tech roles:
 Subject / Role: ${subject}

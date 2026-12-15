@@ -14,6 +14,7 @@ const UI_LANG_STORAGE_KEY = "mailvet_ui_lang";
 
 interface LanguageContextValue {
   lang: AppLanguage;
+  isHindi: boolean;
   isUrdu: boolean;
   t: Dictionary;
   setLanguage: (next: AppLanguage) => void;
@@ -22,6 +23,7 @@ interface LanguageContextValue {
 
 const LanguageContext = createContext<LanguageContextValue>({
   lang: "en",
+  isHindi: false,
   isUrdu: false,
   t: getDictionary("en"),
   setLanguage: () => {},
@@ -43,7 +45,8 @@ export function LanguageProvider({ children }: { children: ReactNode }) {
       if (!active) return;
       try {
         const stored = localStorage.getItem(UI_LANG_STORAGE_KEY);
-        const initial: AppLanguage = stored === "ur" ? "ur" : "en";
+        const initial: AppLanguage =
+          stored === "ur" ? "ur" : stored === "hi" ? "hi" : "en";
         setLang(initial);
         applyDocumentLanguage(initial);
       } catch {
@@ -66,13 +69,14 @@ export function LanguageProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const toggleLanguage = useCallback(() => {
-    setLanguage(lang === "ur" ? "en" : "ur");
+    setLanguage(lang === "en" ? "hi" : "en");
   }, [lang, setLanguage]);
 
   return (
     <LanguageContext.Provider
       value={{
         lang,
+        isHindi: lang === "hi",
         isUrdu: lang === "ur",
         t: getDictionary(lang),
         setLanguage,

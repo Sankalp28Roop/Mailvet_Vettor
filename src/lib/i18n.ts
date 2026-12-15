@@ -1,4 +1,4 @@
-export type AppLanguage = "en" | "ur";
+export type AppLanguage = "en" | "hi" | "ur";
 
 export const EN_DICT = {
   header: {
@@ -250,6 +250,132 @@ export const UR_DICT: Dictionary = {
   },
 };
 
+export const HI_DICT: Dictionary = {
+  header: {
+    localFirstBadge: "100% लोकल-फर्स्ट",
+    subtitle: "ज़ीरो-सर्वर AI करियर कोपायलट और एग्जीक्यूटिव ईमेल विश्लेषक",
+    privacyPillFull: "आपके ब्राउज़र में 100% लोकल — सर्वर पर कोई अपलोड नहीं",
+    privacyPillShort: "100% लोकल",
+    resumeStudio: "रिज़्यूमे स्टूडियो",
+    resumeStudioShort: "स्टूडियो",
+    useOwnKey: "अपनी API कुंजी उपयोग करें",
+    useOwnKeyShort: "API कुंजी",
+    aiSettings: "AI सेटिंग्स",
+    clear: "हटाएं",
+    upgrade: "अपग्रेड (₹49)",
+    sprintActive: "स्प्रिंट सक्रिय",
+    proActive: "प्रो सक्रिय",
+  },
+  nav: {
+    workspaceHeading: "वर्कस्पेस",
+    analyst: "एग्जीक्यूटिव ईमेल विश्लेषक",
+    jobs: "जॉब्स, टेलरिंग और गैप कोपायलट",
+    roadmap: "अपस्किलिंग रोडमैप",
+    receipts: "रसीदें और Gmail सेटिंग्स",
+    pricing: "प्लान और Razorpay",
+    myVaultButton: "मेरा वॉल्ट",
+    vaultAndDeadlines: "वॉल्ट और डेडलाइन",
+  },
+  vault: {
+    title: "मेरा लोकल वॉल्ट",
+    onDevice: "डिवाइस पर",
+    languageLabel: "वेबसाइट भाषा",
+    resume: "रिज़्यूमे",
+    uploadOrPaste: "अपलोड या पेस्ट करें",
+    view: "देखें",
+    photo: "फोटो",
+    verified: "सत्यापित",
+    unverified: "असत्यापित",
+    notUploaded: "अपलोड नहीं है",
+    signature: "हस्ताक्षर",
+    notSaved: "सेव नहीं है",
+    apiKey: "API कुंजी",
+    geminiReady: "Gemini तैयार",
+    notSet: "सेट नहीं है",
+    reports: "रिपोर्ट्स",
+    savedSuffix: "सेव की गईं",
+    footerNote: "केवल इसी ब्राउज़र में सेव — रीफ्रेश करने पर भी सुरक्षित रहता है।",
+  },
+  hero: {
+    titleBefore: "हर करियर ईमेल और जॉब लिस्टिंग को बदलें एक",
+    titleHighlight: "सटीक और निष्पक्ष निर्णय में",
+    subtitle:
+      "100% ब्राउज़र-साइड पार्सिंग और सीधा Gemini / Ollama विश्लेषण — कोई भी रिज़्यूमे या ईमेल हमारे सर्वर पर नहीं जाता।",
+    loadSample: "सैंपल डेटा लोड करें",
+    clearAll: "सब साफ करें",
+    analyzeCta: "ईमेल का विश्लेषण और फिट जांचें",
+    analyzingCta: "रिज़्यूमे के साथ ईमेल की जांच हो रही है...",
+  },
+  panels: {
+    resumeTitle: "पैनल 1 — आपका रिज़्यूमे",
+    resumeSub: "आपके ब्राउज़र में 100% लोकल पार्स किया गया",
+    uploadFile: "फ़ाइल अपलोड करें",
+    pasteText: "टेक्स्ट पेस्ट करें",
+    saveIndexedDb: "इस डिवाइस पर सेव करें (IndexedDB) — स्वतः लोकल सेव",
+    emailTitle: "पैनल 2 — अवसर इनबॉक्स और फॉरवर्ड",
+    emailSub:
+      "Gmail को लोकल स्कैन करें या ईमेल / WhatsApp फॉरवर्ड पेस्ट करें",
+    photoTitle: "पैनल 3 — उम्मीदवार की फोटो और वेबकैम सत्यापन",
+    photoSub:
+      "ब्राउज़र में 100% लोकल प्रोसेसिंग — कभी किसी सर्वर पर अपलोड नहीं होता।",
+    verifyWebcam: "वेबकैम से लाइव सत्यापित करें",
+    reVerifyWebcam: "वेबकैम से पुनः सत्यापित करें",
+    signatureTitle: "पैनल 4 — उम्मीदवार के हस्ताक्षर",
+    signatureSub: "लोकल ड्रॉ या अपलोड करें — कभी किसी सर्वर पर अपलोड नहीं होता",
+  },
+  rail: {
+    recentHistory: "हालिया लोकल इतिहास",
+    historyEmpty: "विश्लेषित ईमेल यहाँ लोकल रूप से दिखाई देंगे।",
+    liveGrounding: "लाइव ग्राउंडिंग",
+    active: "सक्रिय",
+    execution: "निष्पादन",
+    scamShield: "स्कैम शील्ड",
+    serverPii: "सर्वर PII",
+    zeroBytes: "0 बाइट्स भेजे गए",
+    wipeLocalData: "लोकल डेटा मिटाएं",
+    extractedDeadlines: "निकाली गई डेडलाइन",
+    deadlinesEmpty:
+      "आपके विश्लेषण से मिली डेडलाइन, OA विंडो और इंटरव्यू तिथियां 1-क्लिक `.ics` एक्सपोर्ट के लिए यहाँ दिखेंगी।",
+    addToCalendar: "कैलेंडर में जोड़ें (.ics)",
+    gapYearTitle: "गैप-ईयर और रोडमैप",
+    gapYearDesc:
+      "अधूरी JD आवश्यकताओं को एक संरचित लर्निंग और प्रोजेक्ट रोडमैप में बदलें।",
+    openBuiltInRoadmap: "बिल्ट-इन रोडमैप खोलें",
+    openExternalRoadmapper: "ai-roadmapper खोलें",
+  },
+  footer: {
+    tagline:
+      "© 2026 MailVet • 100% लोकल-फर्स्ट एग्जीक्यूटिव ईमेल विश्लेषक और करियर सलाहकार",
+    privacy: "गोपनीयता नीति",
+    cookies: "कुकी नीति",
+    terms: "नियम और शर्तें",
+    refund: "रिफंड नीति",
+    contact: "संपर्क करें",
+    unsubscribe: "अनसब्सक्राइब",
+    rules: "नियम और विनियम",
+  },
+  cookieBanner: {
+    title: "गोपनीयता और कुकी प्राथमिकताएं",
+    body: "MailVet आपके रिज़्यूमे और ईमेल के लिए 100% लोकल चलता है और सेशन रीप्ले बंद रखता है। चुनें कि क्या आप वैकल्पिक प्राइवेसी-सेफ एनालिटिक्स की अनुमति देना चाहते हैं।",
+    accept: "स्वीकार करें",
+    reject: "अस्वीकार करें",
+    manage: "प्रबंधित करें",
+    note: "आपके इनपुट और व्यक्तिगत टेक्स्ट कभी रिकॉर्ड नहीं किए जाते।",
+  },
+  keysGuide: {
+    buttonShort: "कुंजी गाइड",
+    buttonFull: "कुंजी और सेटअप गाइड",
+  },
+  studio: {
+    backToMailVet: "MailVet पर वापस जाएं",
+    title: "पर्सनल करियर OS और ATS सिम्युलेटर",
+    subtitle:
+      "IndexedDB करियर वॉल्ट • कोई नकली डिफ़ॉल्ट नहीं • साक्ष्य-आधारित AI",
+  },
+};
+
 export function getDictionary(lang: AppLanguage): Dictionary {
-  return lang === "ur" ? UR_DICT : EN_DICT;
+  if (lang === "ur") return UR_DICT;
+  if (lang === "hi") return HI_DICT;
+  return EN_DICT;
 }

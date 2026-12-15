@@ -1,5 +1,10 @@
 import type { Metadata } from "next";
-import { Geist, Geist_Mono, Noto_Nastaliq_Urdu } from "next/font/google";
+import {
+  Geist,
+  Geist_Mono,
+  Noto_Nastaliq_Urdu,
+  Noto_Sans_Devanagari,
+} from "next/font/google";
 import { CookieConsentBanner } from "@/components/CookieConsentBanner";
 import { KeysGuideModal } from "@/components/KeysGuideModal";
 import { LanguageProvider } from "@/components/LanguageProvider";
@@ -19,6 +24,12 @@ const geistMono = Geist_Mono({
 const urduFont = Noto_Nastaliq_Urdu({
   variable: "--font-urdu",
   subsets: ["arabic"],
+  weight: ["400", "500", "600", "700"],
+});
+
+const hindiFont = Noto_Sans_Devanagari({
+  variable: "--font-hindi",
+  subsets: ["devanagari", "latin"],
   weight: ["400", "500", "600", "700"],
 });
 
@@ -49,7 +60,7 @@ export default function RootLayout({
   return (
     <html
       lang="en"
-      className={`${geistSans.variable} ${geistMono.variable} ${urduFont.variable} dark h-full antialiased`}
+      className={`${geistSans.variable} ${geistMono.variable} ${urduFont.variable} ${hindiFont.variable} dark h-full antialiased`}
     >
       <head>
         <link rel="dns-prefetch" href="https://ai-roadmapper.vercel.app" />
