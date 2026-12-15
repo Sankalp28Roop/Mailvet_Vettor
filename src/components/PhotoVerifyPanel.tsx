@@ -11,6 +11,7 @@ import {
   X,
 } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
+import { useAppLanguage } from "@/components/LanguageProvider";
 import { compareFacesClient } from "@/lib/face-verify";
 import type { LocalFaceVerification } from "@/lib/local-vault";
 
@@ -30,6 +31,7 @@ export function PhotoVerifyPanel({
   verification,
   onVerificationChange,
 }: PhotoVerifyPanelProps) {
+  const { t } = useAppLanguage();
   const fileInputRef = useRef<HTMLInputElement>(null);
   const videoRef = useRef<HTMLVideoElement>(null);
   const streamRef = useRef<MediaStream | null>(null);
@@ -174,11 +176,10 @@ export function PhotoVerifyPanel({
           </div>
           <div>
             <h2 className="text-base sm:text-lg font-semibold text-[#FAFAFA]">
-              Panel 3 — Candidate Photograph &amp; Webcam Verification
+              {t.panels.photoTitle}
             </h2>
             <p className="text-sm text-[#A1A1AA]">
-              Processed 100% locally in your browser — never uploaded to any
-              server.
+              {t.panels.photoSub}
             </p>
           </div>
         </div>
@@ -322,8 +323,8 @@ export function PhotoVerifyPanel({
                       <>
                         <Camera className="h-3.5 w-3.5" />
                         {verification?.verified
-                          ? "Re-Verify Webcam"
-                          : "Verify Live via Webcam"}
+                          ? t.panels.reVerifyWebcam
+                          : t.panels.verifyWebcam}
                       </>
                     )}
                   </button>
@@ -393,8 +394,8 @@ export function PhotoVerifyPanel({
           >
             <Camera className="h-4 w-4" />
             {verification?.verified
-              ? "Re-Verify via Webcam"
-              : "Verify Live via Webcam"}
+              ? t.panels.reVerifyWebcam
+              : t.panels.verifyWebcam}
           </button>
         </div>
       )}

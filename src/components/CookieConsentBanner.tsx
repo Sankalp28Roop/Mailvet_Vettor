@@ -3,6 +3,7 @@
 import { Cookie, Settings2, ShieldCheck } from "lucide-react";
 import Link from "next/link";
 import { useEffect, useState } from "react";
+import { useAppLanguage } from "@/components/LanguageProvider";
 import {
   CONSENT_CHANGED_EVENT,
   loadPrivacyConsent,
@@ -11,6 +12,7 @@ import {
 
 export function CookieConsentBanner() {
   const [visible, setVisible] = useState(false);
+  const { t } = useAppLanguage();
 
   useEffect(() => {
     let active = true;
@@ -41,12 +43,10 @@ export function CookieConsentBanner() {
         </div>
         <div className="min-w-0 flex-1">
           <p className="text-sm font-semibold text-[#FAFAFA]">
-            Privacy &amp; Cookie Preferences
+            {t.cookieBanner.title}
           </p>
           <p className="mt-1 text-xs leading-relaxed text-[#A1A1AA]">
-            MailVet runs 100% locally for your resume &amp; emails and keeps{" "}
-            <strong className="text-[#FAFAFA]">session replay OFF</strong>.
-            Choose whether to allow optional privacy-safe analytics.
+            {t.cookieBanner.body}
           </p>
 
           <div className="mt-3 flex flex-wrap items-center gap-2">
@@ -58,7 +58,7 @@ export function CookieConsentBanner() {
               }}
               className="btn-gold-shimmer rounded-xl bg-gradient-to-r from-[#F3D77A] via-[#D4AF37] to-[#B08420] px-3.5 py-1.5 text-xs font-semibold text-[#09090B]"
             >
-              Accept
+              {t.cookieBanner.accept}
             </button>
             <button
               type="button"
@@ -68,20 +68,20 @@ export function CookieConsentBanner() {
               }}
               className="rounded-xl border border-[#26262B] bg-[#16161A] px-3.5 py-1.5 text-xs font-semibold text-[#FAFAFA] transition hover:border-[#3F3F46]"
             >
-              Reject
+              {t.cookieBanner.reject}
             </button>
             <Link
               href="/cookies"
               className="inline-flex items-center gap-1 rounded-xl border border-[#26262B] bg-[#141417] px-3 py-1.5 text-xs font-medium text-[#E5C158] transition hover:border-[#E5C158]/40"
             >
               <Settings2 className="h-3.5 w-3.5" />
-              Manage
+              {t.cookieBanner.manage}
             </Link>
           </div>
 
           <p className="mt-2 inline-flex items-center gap-1 text-[11px] text-[#71717A]">
             <ShieldCheck className="h-3 w-3 text-[#E5C158]" />
-            Inputs &amp; personal text are never recorded.
+            {t.cookieBanner.note}
           </p>
         </div>
       </div>

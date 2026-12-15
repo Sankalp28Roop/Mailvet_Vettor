@@ -23,6 +23,7 @@ import {
   UserPlus,
 } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
+import { useAppLanguage } from "@/components/LanguageProvider";
 import {
   generateTopicLessonClient,
   generateUpskillingRoadmapClient,
@@ -108,6 +109,7 @@ export function RoadmapTrackerTab({
   const [deletingAccount, setDeletingAccount] = useState(false);
   const [authError, setAuthError] = useState<string | null>(null);
   const [authSubmitting, setAuthSubmitting] = useState(false);
+  const { lang } = useAppLanguage();
 
   const [roadmaps, setRoadmaps] = useState<StudentRoadmap[]>([]);
   const [selectedId, setSelectedId] = useState<string | null>(null);
@@ -364,7 +366,8 @@ export function RoadmapTrackerTab({
             subject,
             parsedSkills,
             resumeText,
-            aiConfig
+            aiConfig,
+            lang
           )
         : getSampleDemoRoadmap(subject, parsedSkills);
 
@@ -598,7 +601,8 @@ export function RoadmapTrackerTab({
             roadmap.subject,
             topic.title,
             topic.summary,
-            aiConfig
+            aiConfig,
+            lang
           )
         : getSampleTopicLesson(roadmap.subject, topic.title, topic.summary);
 

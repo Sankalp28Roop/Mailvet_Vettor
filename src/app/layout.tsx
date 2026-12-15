@@ -1,7 +1,8 @@
 import type { Metadata } from "next";
-import { Geist, Geist_Mono } from "next/font/google";
+import { Geist, Geist_Mono, Noto_Nastaliq_Urdu } from "next/font/google";
 import { CookieConsentBanner } from "@/components/CookieConsentBanner";
 import { KeysGuideModal } from "@/components/KeysGuideModal";
+import { LanguageProvider } from "@/components/LanguageProvider";
 import { LaunchSplash } from "@/components/LaunchSplash";
 import "./globals.css";
 
@@ -13,6 +14,12 @@ const geistSans = Geist({
 const geistMono = Geist_Mono({
   variable: "--font-geist-mono",
   subsets: ["latin"],
+});
+
+const urduFont = Noto_Nastaliq_Urdu({
+  variable: "--font-urdu",
+  subsets: ["arabic"],
+  weight: ["400", "500", "600", "700"],
 });
 
 export const metadata: Metadata = {
@@ -42,7 +49,7 @@ export default function RootLayout({
   return (
     <html
       lang="en"
-      className={`${geistSans.variable} ${geistMono.variable} dark h-full antialiased`}
+      className={`${geistSans.variable} ${geistMono.variable} ${urduFont.variable} dark h-full antialiased`}
     >
       <head>
         <link rel="dns-prefetch" href="https://ai-roadmapper.vercel.app" />
@@ -53,10 +60,12 @@ export default function RootLayout({
         />
       </head>
       <body className="min-h-full flex flex-col bg-[#050505] text-[#FAFAFA] selection:bg-[#E5C158]/25 selection:text-[#FAFAFA]">
-        <LaunchSplash />
-        {children}
-        <KeysGuideModal />
-        <CookieConsentBanner />
+        <LanguageProvider>
+          <LaunchSplash />
+          {children}
+          <KeysGuideModal />
+          <CookieConsentBanner />
+        </LanguageProvider>
       </body>
     </html>
   );

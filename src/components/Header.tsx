@@ -9,6 +9,7 @@ import {
   X,
 } from "lucide-react";
 import { useState } from "react";
+import { useAppLanguage } from "@/components/LanguageProvider";
 import type { AiProviderMode } from "@/lib/local-vault";
 
 interface HeaderProps {
@@ -31,6 +32,7 @@ export function Header({
   onOpenPricing,
 }: HeaderProps) {
   const [showPrivacyPopover, setShowPrivacyPopover] = useState(false);
+  const { t } = useAppLanguage();
 
   const aiBadgeLabel =
     provider === "ollama"
@@ -62,11 +64,11 @@ export function Header({
                 MailVet
               </span>
               <span className="hidden rounded-md border border-[#E5C158]/30 bg-[#141417] px-2.5 py-0.5 text-xs font-semibold uppercase tracking-wider text-[#E5C158] sm:inline-block">
-                100% Local-First
+                {t.header.localFirstBadge}
               </span>
             </div>
             <p className="hidden text-xs sm:text-[13px] text-[#A1A1AA] lg:block">
-              Zero-Server AI Career Copilot &amp; Executive Analyst
+              {t.header.subtitle}
             </p>
           </div>
         </div>
@@ -83,9 +85,11 @@ export function Header({
             >
               <ShieldCheck className="h-4 w-4 shrink-0 text-[#E5C158]" />
               <span className="hidden xl:inline">
-                100% Local in Your Browser — Zero Server Uploads
+                {t.header.privacyPillFull}
               </span>
-              <span className="hidden md:inline xl:hidden">100% Local</span>
+              <span className="hidden md:inline xl:hidden">
+                {t.header.privacyPillShort}
+              </span>
             </button>
 
             {showPrivacyPopover && (
@@ -142,8 +146,8 @@ export function Header({
             className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-xl border border-[#E5C158]/40 bg-[#141417] px-2.5 py-1.5 text-xs font-semibold text-[#E5C158] transition hover:border-[#E5C158] sm:px-3.5 sm:py-2 sm:text-sm"
           >
             <FileText className="h-3.5 w-3.5 sm:h-4 sm:w-4" />
-            <span className="sm:hidden">Studio</span>
-            <span className="hidden sm:inline">Resume Studio</span>
+            <span className="sm:hidden">{t.header.resumeStudioShort}</span>
+            <span className="hidden sm:inline">{t.header.resumeStudio}</span>
           </a>
 
           {/* Use Your Own API Key */}
@@ -155,12 +159,14 @@ export function Header({
             >
               <KeyRound className="h-3.5 w-3.5 text-[#E5C158] sm:h-4 sm:w-4" />
               <span className="sm:hidden">
-                {hasCustomKey || provider === "ollama" ? "AI" : "API Key"}
+                {hasCustomKey || provider === "ollama"
+                  ? "AI"
+                  : t.header.useOwnKeyShort}
               </span>
               <span className="hidden sm:inline">
                 {hasCustomKey || provider === "ollama"
-                  ? "AI Settings"
-                  : "Use Your Own API Key"}
+                  ? t.header.aiSettings
+                  : t.header.useOwnKey}
               </span>
             </button>
 
@@ -172,7 +178,7 @@ export function Header({
                 className="inline-flex items-center gap-1 whitespace-nowrap rounded-xl border border-rose-500/30 bg-rose-950/30 px-2.5 py-1.5 text-xs font-semibold text-rose-300 transition hover:bg-rose-950/50 sm:px-3 sm:py-2 sm:text-sm"
               >
                 <X className="h-3.5 w-3.5" />
-                <span className="hidden sm:inline">Clear</span>
+                <span className="hidden sm:inline">{t.header.clear}</span>
               </button>
             )}
           </div>
@@ -189,10 +195,10 @@ export function Header({
           >
             <Crown className="h-3.5 w-3.5" />
             {plan === "free"
-              ? "Upgrade (₹49)"
+              ? t.header.upgrade
               : plan === "sprint"
-                ? "Sprint Active"
-                : "Pro Active"}
+                ? t.header.sprintActive
+                : t.header.proActive}
           </button>
         </div>
       </div>

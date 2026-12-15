@@ -35,6 +35,7 @@ import {
 import Image from "next/image";
 import Link from "next/link";
 import { useEffect, useMemo, useRef, useState } from "react";
+import { useAppLanguage } from "@/components/LanguageProvider";
 import { ResumePreview } from "@/components/studio/ResumePreview";
 import {
   analyzeStuckActivityClient,
@@ -662,6 +663,7 @@ export function ResumeStudioApp() {
     return matchesSearch && matchesCat;
   });
 
+  const { t } = useAppLanguage();
   const activeTemplateMeta = TEMPLATE_META[data.template];
 
   return (
@@ -675,7 +677,7 @@ export function ResumeStudioApp() {
               className="inline-flex items-center gap-1.5 rounded-xl border border-[#26262B] bg-[#141417] px-3 py-1.5 text-xs font-medium text-[#FAFAFA] transition hover:border-[#E5C158]/50 hover:text-[#E5C158]"
             >
               <ArrowLeft className="h-3.5 w-3.5" />
-              Back to MailVet
+              {t.studio.backToMailVet}
             </Link>
             <div className="flex items-center gap-2">
               <Image
@@ -687,11 +689,10 @@ export function ResumeStudioApp() {
               />
               <div>
                 <h1 className="text-sm font-bold text-[#FAFAFA] sm:text-base">
-                  Personal Career OS &amp; ATS Simulator
+                  {t.studio.title}
                 </h1>
                 <p className="hidden text-xs text-[#A1A1AA] sm:block">
-                  IndexedDB Career Vault &bull; Zero Fake Defaults &bull;
-                  Evidence-Grounded AI
+                  {t.studio.subtitle}
                 </p>
               </div>
             </div>

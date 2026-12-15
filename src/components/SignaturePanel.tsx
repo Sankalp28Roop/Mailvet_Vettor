@@ -11,6 +11,7 @@ import {
   X,
 } from "lucide-react";
 import { useRef, useState } from "react";
+import { useAppLanguage } from "@/components/LanguageProvider";
 
 const MAX_SIG_BYTES = 1 * 1024 * 1024; // 1 MB
 const ALLOWED_EXT = [".png", ".jpg", ".jpeg", ".webp"];
@@ -24,6 +25,7 @@ export function SignaturePanel({
   signatureDataUrl,
   onSignatureChange,
 }: SignaturePanelProps) {
+  const { t } = useAppLanguage();
   const [mode, setMode] = useState<"draw" | "upload">("draw");
   const [isDragging, setIsDragging] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -206,10 +208,10 @@ export function SignaturePanel({
           </div>
           <div>
             <h2 className="text-base sm:text-lg font-semibold text-[#FAFAFA]">
-              Panel 4 — Candidate Signature
+              {t.panels.signatureTitle}
             </h2>
             <p className="text-sm text-[#A1A1AA]">
-              Stored locally for tailored resume &amp; application packets
+              {t.panels.signatureSub}
             </p>
           </div>
         </div>

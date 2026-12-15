@@ -13,6 +13,7 @@ import {
   Type as TypeIcon,
 } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
+import { useAppLanguage } from "@/components/LanguageProvider";
 import { classifyOpportunitiesClient } from "@/lib/client-gemini";
 import {
   clearGmailToken,
@@ -66,6 +67,7 @@ export function EmailPanel({
   onBatchAnalyze,
   onError,
 }: EmailPanelProps) {
+  const { t } = useAppLanguage();
   const [mode, setMode] = useState<"gmail" | "paste">("gmail");
   const [timeframe, setTimeframe] = useState<GmailTimeframe>("7d");
   const [gmailToken, setGmailToken] = useState("");
@@ -208,10 +210,10 @@ export function EmailPanel({
           </div>
           <div>
             <h2 className="text-base sm:text-lg font-semibold text-[#FAFAFA]">
-              Panel 2 — Opportunity Inbox &amp; Forward
+              {t.panels.emailTitle}
             </h2>
             <p className="text-sm text-[#A1A1AA]">
-              Auto-scan Gmail locally or paste an email / WhatsApp forward
+              {t.panels.emailSub}
             </p>
           </div>
         </div>

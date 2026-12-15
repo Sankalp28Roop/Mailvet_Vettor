@@ -14,6 +14,7 @@ import {
   X,
 } from "lucide-react";
 import { useState } from "react";
+import { useAppLanguage } from "@/components/LanguageProvider";
 import { SoftLockCard } from "@/components/SoftLockCard";
 import {
   buildApplyBundleClient,
@@ -55,6 +56,7 @@ export function TailorDrawer({
   onClose,
   onProceedToReceipt,
 }: TailorDrawerProps) {
+  const { lang } = useAppLanguage();
   const [tailored, setTailored] = useState<TailoredResumeResult | null>(null);
   const [bundle, setBundle] = useState<ApplyQueueBundle | null>(null);
   const [includePhotoAndSig, setIncludePhotoAndSig] = useState(
@@ -86,7 +88,7 @@ export function TailorDrawer({
 
     setIsLoadingTailor(true);
     try {
-      const result = await tailorResumeClient(resumeText, job, aiConfig);
+      const result = await tailorResumeClient(resumeText, job, aiConfig, lang);
       setTailored(result);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Tailoring failed.");

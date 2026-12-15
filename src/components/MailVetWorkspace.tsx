@@ -27,6 +27,7 @@ import { ByokModal } from "@/components/ByokModal";
 import { EmailPanel } from "@/components/EmailPanel";
 import { Header } from "@/components/Header";
 import { JobsMatchTab } from "@/components/JobsMatchTab";
+import { useAppLanguage } from "@/components/LanguageProvider";
 import { LocalVaultSummary } from "@/components/LocalVaultSummary";
 import { PhotoVerifyPanel } from "@/components/PhotoVerifyPanel";
 import { PricingModal } from "@/components/PricingModal";
@@ -79,6 +80,7 @@ import type { JobListing } from "@/types/jobs";
 type WorkspaceTab = "analyst" | "jobs" | "roadmap" | "receipts" | "pricing";
 
 export function MailVetWorkspace() {
+  const { lang, setLanguage, t } = useAppLanguage();
   const [activeTab, setActiveTab] = useState<WorkspaceTab>("analyst");
   const [rightRailOpen, setRightRailOpen] = useState(true);
   const [mobileVaultOpen, setMobileVaultOpen] = useState(false);
@@ -392,6 +394,7 @@ export function MailVetWorkspace() {
     setHistory([]);
     setIsSampleLoaded(false);
     setSaveToIndexedDb(true);
+    setLanguage("en");
     setError(null);
     setToast(
       "All local browser data (sessionStorage, localStorage, IndexedDB) wiped."
@@ -493,7 +496,8 @@ export function MailVetWorkspace() {
         payload.body,
         payload.subject,
         payload.sender,
-        aiConfig
+        aiConfig,
+        lang
       );
 
       setResult(analysis);
@@ -676,11 +680,11 @@ export function MailVetWorkspace() {
     label: string;
     icon: typeof Mail;
   }> = [
-    { id: "analyst", label: "Executive Email Analyst", icon: Mail },
-    { id: "jobs", label: "Jobs, Tailoring & Gap Copilot", icon: Briefcase },
-    { id: "roadmap", label: "Upskilling Roadmap", icon: Compass },
-    { id: "receipts", label: "Receipts & Gmail Settings", icon: MailCheck },
-    { id: "pricing", label: "Plans & Razorpay", icon: Crown },
+    { id: "analyst", label: t.nav.analyst, icon: Mail },
+    { id: "jobs", label: t.nav.jobs, icon: Briefcase },
+    { id: "roadmap", label: t.nav.roadmap, icon: Compass },
+    { id: "receipts", label: t.nav.receipts, icon: MailCheck },
+    { id: "pricing", label: t.nav.pricing, icon: Crown },
   ];
 
   const engineLabel =
@@ -756,7 +760,7 @@ export function MailVetWorkspace() {
           <div className="space-y-6">
             <div>
               <p className="mb-2.5 px-2 text-xs font-semibold uppercase tracking-widest text-[#A1A1AA]">
-                Workspace
+                {t.nav.workspaceHeading}
               </p>
               <nav aria-label="MailVet Modules" className="space-y-1.5">
                 {navItems.map((item) => {
@@ -818,7 +822,7 @@ export function MailVetWorkspace() {
             <div id="local-history-section">
               <p className="mb-2.5 flex items-center gap-1.5 px-2 text-xs font-semibold uppercase tracking-widest text-[#A1A1AA]">
                 <Clock className="h-3.5 w-3.5" />
-                Recent Local History
+                {t.rail.recentHistory}
               </p>
               {history.length > 0 ? (
                 <div className="space-y-2">
@@ -858,7 +862,7 @@ export function MailVetWorkspace() {
                 </div>
               ) : (
                 <p className="px-2 text-sm text-[#A1A1AA]">
-                  Analyzed emails appear here locally.
+                  {t.rail.historyEmpty}
                 </p>
               )}
             </div>
@@ -880,7 +884,7 @@ export function MailVetWorkspace() {
                 className="inline-flex shrink-0 items-center gap-1.5 rounded-xl border border-[#E5C158]/45 bg-[#141417] px-3 py-2 text-xs font-semibold text-[#E5C158] transition hover:border-[#E5C158]"
               >
                 <ShieldCheck className="h-3.5 w-3.5" />
-                My Vault
+                {t.nav.myVaultButton}
               </button>
               {navItems.map((item) => {
                 const Icon = item.icon;
@@ -922,14 +926,13 @@ export function MailVetWorkspace() {
               <div className="flex flex-col justify-between gap-4 xl:flex-row xl:items-center">
                 <div className="min-w-0">
                   <h1 className="text-2xl font-bold tracking-tight text-[#FAFAFA] sm:text-3xl lg:text-[34px] lg:leading-tight">
-                    Turn Every Career Email &amp; Job Listing Into an{" "}
+                    {t.hero.titleBefore}{" "}
                     <span className="bg-gradient-to-r from-[#F3D77A] via-[#E5C158] to-[#B08420] bg-clip-text text-transparent">
-                      Objective Decision
+                      {t.hero.titleHighlight}
                     </span>
                   </h1>
                   <p className="mt-1.5 text-sm leading-relaxed text-[#A1A1AA] sm:text-base">
-                    100% browser-side parsing &amp; direct Gemini / Ollama
-                    inference—zero resumes or emails ever touch our server.
+                    {t.hero.subtitle}
                   </p>
                 </div>
 
@@ -942,7 +945,7 @@ export function MailVetWorkspace() {
                     className="inline-flex items-center gap-1.5 rounded-xl border border-[#26262B] bg-[#16161A] px-4 py-2.5 text-sm font-medium text-[#FAFAFA] transition hover:border-[#3F3F46] disabled:opacity-50"
                   >
                     <FlaskConical className="h-4 w-4 text-[#E5C158]" />
-                    Load Sample Data
+                    {t.hero.loadSample}
                   </button>
 
                   <button
@@ -952,7 +955,7 @@ export function MailVetWorkspace() {
                     className="inline-flex items-center gap-1.5 rounded-xl border border-[#26262B] bg-[#16161A] px-4 py-2.5 text-sm font-medium text-[#FAFAFA] transition hover:border-[#3F3F46] disabled:opacity-50"
                   >
                     <Eraser className="h-4 w-4 text-[#A1A1AA]" />
-                    Clear All
+                    {t.hero.clearAll}
                   </button>
 
                   <button
@@ -1065,12 +1068,12 @@ export function MailVetWorkspace() {
                             className="relative h-6 w-6 rounded-md border border-[#09090B]/40 object-cover"
                           />
                         </span>
-                        Analyzing Email Locally...
+                        {t.hero.analyzingCta}
                       </>
                     ) : (
                       <>
                         <Sparkles className="h-4 w-4" />
-                        Analyze Email &amp; Evaluate Fit
+                        {t.hero.analyzeCta}
                       </>
                     )}
                   </button>
@@ -1157,27 +1160,29 @@ export function MailVetWorkspace() {
               <div className="flex items-center justify-between">
                 <span className="inline-flex items-center gap-2 text-base sm:text-lg font-semibold text-[#FAFAFA]">
                   <ShieldCheck className="h-5 w-5 text-[#E5C158]" />
-                  Live Grounding
+                  {t.rail.liveGrounding}
                 </span>
                 <span className="rounded-full border border-[#26262B] bg-[#141417] px-3 py-0.5 text-xs font-medium text-[#E5C158]">
-                  Active
+                  {t.rail.active}
                 </span>
               </div>
 
               <dl className="mt-4 space-y-2.5 text-sm sm:text-[15px]">
                 <div className="flex items-center justify-between">
-                  <dt className="text-[#A1A1AA]">Execution</dt>
+                  <dt className="text-[#A1A1AA]">{t.rail.execution}</dt>
                   <dd className="font-medium text-[#FAFAFA]">{engineLabel}</dd>
                 </div>
                 <div className="flex items-center justify-between">
-                  <dt className="text-[#A1A1AA]">Scam Shield</dt>
+                  <dt className="text-[#A1A1AA]">{t.rail.scamShield}</dt>
                   <dd className="font-medium text-emerald-300">
                     {result ? `${result.scam_risk} Risk` : "Armed"}
                   </dd>
                 </div>
                 <div className="flex items-center justify-between">
-                  <dt className="text-[#A1A1AA]">Server PII</dt>
-                  <dd className="font-medium text-[#FAFAFA]">0 Bytes Sent</dd>
+                  <dt className="text-[#A1A1AA]">{t.rail.serverPii}</dt>
+                  <dd className="font-medium text-[#FAFAFA]">
+                    {t.rail.zeroBytes}
+                  </dd>
                 </div>
               </dl>
 
@@ -1187,7 +1192,7 @@ export function MailVetWorkspace() {
                 className="mt-4 inline-flex w-full items-center justify-center gap-2 rounded-xl border border-[#26262B] bg-[#16161A] py-2.5 text-sm font-medium text-[#D4D4D8] transition hover:border-rose-500/40 hover:text-rose-300"
               >
                 <Trash2 className="h-4 w-4" />
-                Wipe Local Data
+                {t.rail.wipeLocalData}
               </button>
             </div>
 
@@ -1195,7 +1200,7 @@ export function MailVetWorkspace() {
             <div className="rounded-2xl border border-[#26262B] bg-[#0E0E10] p-5">
               <div className="flex items-center gap-2 text-base sm:text-lg font-semibold text-[#FAFAFA]">
                 <CalendarPlus className="h-5 w-5 text-[#E5C158]" />
-                Extracted Deadlines
+                {t.rail.extractedDeadlines}
               </div>
               {trackedDeadlines.length > 0 ? (
                 <div className="mt-3.5 space-y-3">
@@ -1222,15 +1227,14 @@ export function MailVetWorkspace() {
                         className="mt-2.5 inline-flex w-full items-center justify-center gap-1.5 rounded-lg border border-[#26262B] bg-[#16161A] py-2 text-sm font-medium text-[#FAFAFA] transition hover:border-[#E5C158]/40"
                       >
                         <CalendarPlus className="h-4 w-4 text-[#E5C158]" />
-                        Add to Calendar (.ics)
+                        {t.rail.addToCalendar}
                       </button>
                     </div>
                   ))}
                 </div>
               ) : (
                 <p className="mt-2.5 text-sm sm:text-[15px] leading-relaxed text-[#A1A1AA]">
-                  Deadlines, OA windows, and interview dates detected from your
-                  analyses appear here for 1-click `.ics` export.
+                  {t.rail.deadlinesEmpty}
                 </p>
               )}
             </div>
@@ -1239,14 +1243,14 @@ export function MailVetWorkspace() {
             <div className="rounded-2xl border border-[#E5C158]/35 bg-[#0E0E10] p-5">
               <div className="flex items-center gap-2 text-base sm:text-lg font-semibold text-[#FAFAFA]">
                 <Compass className="h-5 w-5 text-[#E5C158]" />
-                Gap-Year &amp; Roadmap
+                {t.rail.gapYearTitle}
               </div>
               <p className="mt-2.5 text-sm sm:text-[15px] leading-relaxed text-[#A1A1AA]">
                 {result?.eligibility_assessment.missing_qualifications?.length
                   ? `Turn your ${result.eligibility_assessment.missing_qualifications.length} missing JD requirements into a structured learning & project roadmap.`
                   : resumeQuickStats?.likelyGap
                     ? `Detected graduation ${resumeQuickStats.latestYear} with no active role. Prioritize skill-first roles and ship verifiable proof-of-work.`
-                    : "Turn missing JD requirements into a structured learning & project roadmap."}
+                    : t.rail.gapYearDesc}
               </p>
               <button
                 type="button"
@@ -1254,7 +1258,7 @@ export function MailVetWorkspace() {
                 className="btn-gold-shimmer mt-4 inline-flex w-full items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-[#F3D77A] via-[#D4AF37] to-[#B08420] px-3.5 py-2.5 text-sm font-semibold text-[#09090B] transition"
               >
                 <Compass className="h-4 w-4" />
-                Open Built-in Roadmap
+                {t.rail.openBuiltInRoadmap}
               </button>
               <a
                 href="https://ai-roadmapper.vercel.app"
@@ -1345,26 +1349,28 @@ export function MailVetWorkspace() {
                 <div className="flex items-center justify-between">
                   <span className="inline-flex items-center gap-2 text-sm font-semibold text-[#FAFAFA]">
                     <ShieldCheck className="h-4 w-4 text-[#E5C158]" />
-                    Live Grounding
+                    {t.rail.liveGrounding}
                   </span>
                   <span className="rounded-full border border-[#26262B] bg-[#141417] px-2.5 py-0.5 text-xs font-medium text-[#E5C158]">
-                    Active
+                    {t.rail.active}
                   </span>
                 </div>
                 <dl className="mt-3 space-y-2 text-xs sm:text-sm">
                   <div className="flex items-center justify-between">
-                    <dt className="text-[#A1A1AA]">Execution</dt>
+                    <dt className="text-[#A1A1AA]">{t.rail.execution}</dt>
                     <dd className="font-medium text-[#FAFAFA]">{engineLabel}</dd>
                   </div>
                   <div className="flex items-center justify-between">
-                    <dt className="text-[#A1A1AA]">Scam Shield</dt>
+                    <dt className="text-[#A1A1AA]">{t.rail.scamShield}</dt>
                     <dd className="font-medium text-emerald-300">
                       {result ? `${result.scam_risk} Risk` : "Armed"}
                     </dd>
                   </div>
                   <div className="flex items-center justify-between">
-                    <dt className="text-[#A1A1AA]">Server PII</dt>
-                    <dd className="font-medium text-[#FAFAFA]">0 Bytes Sent</dd>
+                    <dt className="text-[#A1A1AA]">{t.rail.serverPii}</dt>
+                    <dd className="font-medium text-[#FAFAFA]">
+                      {t.rail.zeroBytes}
+                    </dd>
                   </div>
                 </dl>
                 <button
@@ -1376,7 +1382,7 @@ export function MailVetWorkspace() {
                   className="mt-3.5 inline-flex w-full items-center justify-center gap-2 rounded-xl border border-[#26262B] bg-[#16161A] py-2 text-xs sm:text-sm font-medium text-[#D4D4D8] transition hover:border-rose-500/40 hover:text-rose-300"
                 >
                   <Trash2 className="h-3.5 w-3.5" />
-                  Wipe Local Data
+                  {t.rail.wipeLocalData}
                 </button>
               </div>
 
@@ -1384,7 +1390,7 @@ export function MailVetWorkspace() {
               <div className="rounded-2xl border border-[#26262B] bg-[#0E0E10] p-4">
                 <div className="flex items-center gap-2 text-sm font-semibold text-[#FAFAFA]">
                   <CalendarPlus className="h-4 w-4 text-[#E5C158]" />
-                  Extracted Deadlines
+                  {t.rail.extractedDeadlines}
                 </div>
                 {trackedDeadlines.length > 0 ? (
                   <div className="mt-3 space-y-2.5">
@@ -1411,7 +1417,7 @@ export function MailVetWorkspace() {
                           className="mt-2 inline-flex w-full items-center justify-center gap-1.5 rounded-lg border border-[#26262B] bg-[#16161A] py-1.5 text-xs font-medium text-[#FAFAFA]"
                         >
                           <CalendarPlus className="h-3.5 w-3.5 text-[#E5C158]" />
-                          Add to Calendar (.ics)
+                          {t.rail.addToCalendar}
                         </button>
                       </div>
                     ))}
@@ -1427,12 +1433,12 @@ export function MailVetWorkspace() {
               <div className="rounded-2xl border border-[#E5C158]/35 bg-[#0E0E10] p-4">
                 <div className="flex items-center gap-2 text-sm font-semibold text-[#FAFAFA]">
                   <Compass className="h-4 w-4 text-[#E5C158]" />
-                  Gap-Year &amp; Roadmap
+                  {t.rail.gapYearTitle}
                 </div>
                 <p className="mt-2 text-xs sm:text-sm leading-relaxed text-[#A1A1AA]">
                   {resumeQuickStats?.likelyGap
                     ? `Detected graduation ${resumeQuickStats.latestYear} with no active role. Prioritize skill-first roles and ship verifiable proof-of-work.`
-                    : "Turn missing JD requirements into a structured learning & project roadmap."}
+                    : t.rail.gapYearDesc}
                 </p>
                 <button
                   type="button"
@@ -1443,7 +1449,7 @@ export function MailVetWorkspace() {
                   className="btn-gold-shimmer mt-3 inline-flex w-full items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-[#F3D77A] via-[#D4AF37] to-[#B08420] px-3 py-2 text-xs sm:text-sm font-semibold text-[#09090B] transition"
                 >
                   <Compass className="h-4 w-4" />
-                  Open Built-in Roadmap
+                  {t.rail.openBuiltInRoadmap}
                 </button>
                 <a
                   href="https://ai-roadmapper.vercel.app"
@@ -1471,7 +1477,7 @@ export function MailVetWorkspace() {
               <div id="mobile-history-section">
                 <p className="mb-2 flex items-center gap-1.5 text-xs font-semibold uppercase tracking-widest text-[#A1A1AA]">
                   <Clock className="h-3.5 w-3.5" />
-                  Recent Local History
+                  {t.rail.recentHistory}
                 </p>
                 {history.length > 0 ? (
                   <div className="space-y-2">
@@ -1512,7 +1518,7 @@ export function MailVetWorkspace() {
                   </div>
                 ) : (
                   <p className="text-xs text-[#A1A1AA]">
-                    Analyzed emails appear here locally.
+                    {t.rail.historyEmpty}
                   </p>
                 )}
               </div>
@@ -1527,7 +1533,7 @@ export function MailVetWorkspace() {
                 className="inline-flex w-full items-center justify-center gap-2 rounded-xl border border-[#26262B] bg-[#16161A] py-2.5 text-sm font-medium text-[#D4D4D8] transition hover:border-rose-500/40 hover:text-rose-300"
               >
                 <Trash2 className="h-4 w-4" />
-                Wipe All Local Data
+                {t.rail.wipeLocalData}
               </button>
             </div>
           </div>

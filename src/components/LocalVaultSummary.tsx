@@ -7,12 +7,14 @@ import {
   History,
   Image as ImageIcon,
   KeyRound,
+  Languages,
   PenTool,
   ShieldCheck,
   Trash2,
   X,
 } from "lucide-react";
 import { useState } from "react";
+import { useAppLanguage } from "@/components/LanguageProvider";
 import type {
   LocalAiConfig,
   LocalFaceVerification,
@@ -64,6 +66,7 @@ export function LocalVaultSummary({
   onOpenHistory,
 }: LocalVaultSummaryProps) {
   const [viewResumeOpen, setViewResumeOpen] = useState(false);
+  const { lang, setLanguage, t } = useAppLanguage();
 
   const hasResume = resumeText.trim().length > 0;
   const hasPhoto = photoDataUrl.length > 0;
@@ -73,8 +76,8 @@ export function LocalVaultSummary({
     aiConfig.provider === "ollama"
       ? "Ollama"
       : aiConfig.geminiKey.trim()
-        ? "Gemini Ready"
-        : "Not Set";
+        ? t.vault.geminiReady
+        : t.vault.notSet;
 
   const apiConfigured =
     aiConfig.provider === "ollama" || aiConfig.geminiKey.trim().length > 0;
@@ -85,11 +88,50 @@ export function LocalVaultSummary({
         <div className="flex items-center justify-between gap-2">
           <span className="inline-flex items-center gap-2 text-sm font-semibold text-[#FAFAFA]">
             <ShieldCheck className="h-4 w-4 text-[#E5C158]" />
-            My Local Vault
+            {t.vault.title}
           </span>
           <span className="rounded-full border border-[#26262B] bg-[#141417] px-2 py-0.5 text-[11px] font-medium text-[#A1A1AA]">
-            On Device
+            {t.vault.onDevice}
           </span>
+        </div>
+
+        {/* Language Toggle (English ↔ اردو) */}
+        <div className="mt-3 flex items-center justify-between gap-2 rounded-lg border border-[#26262B] bg-[#141417] px-2.5 py-2">
+          <span className="inline-flex items-center gap-1.5 text-xs font-medium text-[#D4D4D8]">
+            <Languages className="h-3.5 w-3.5 text-[#E5C158]" />
+            {t.vault.languageLabel}
+          </span>
+          <div
+            className="inline-flex rounded-md border border-[#26262B] bg-[#0B0B0D] p-0.5"
+            role="group"
+            aria-label="Website Language"
+          >
+            <button
+              type="button"
+              onClick={() => setLanguage("en")}
+              aria-pressed={lang === "en"}
+              className={`rounded px-2 py-0.5 text-xs font-medium transition ${
+                lang === "en"
+                  ? "bg-[#E5C158] text-[#09090B]"
+                  : "text-[#A1A1AA] hover:text-[#FAFAFA]"
+              }`}
+            >
+              English
+            </button>
+            <button
+              type="button"
+              onClick={() => setLanguage("ur")}
+              aria-pressed={lang === "ur"}
+              dir="rtl"
+              className={`rounded px-2 py-0.5 text-xs font-medium transition ${
+                lang === "ur"
+                  ? "bg-[#E5C158] text-[#09090B]"
+                  : "text-[#A1A1AA] hover:text-[#FAFAFA]"
+              }`}
+            >
+              اردو
+            </button>
+          </div>
         </div>
 
         <div className="mt-3 space-y-2.5">
@@ -103,13 +145,15 @@ export function LocalVaultSummary({
                   <FileText className="mt-0.5 h-4 w-4 shrink-0 text-[#6B7280]" />
                 )}
                 <div className="min-w-0">
-                  <p className="text-xs font-semibold text-[#FAFAFA]">Resume</p>
+                  <p className="text-xs font-semibold text-[#FAFAFA]">
+                    {t.vault.resume}
+                  </p>
                   {hasResume ? (
                     <p
                       className="truncate text-xs text-[#A1A1AA]"
                       title={resumeFileName || "Pasted Resume Text"}
                     >
-                      {resumeFileName || "Pasted Resume"} ·{" "}
+                      {resumeFileName || t.vault.resume} ·{" "}
                       {formatCharCompact(resumeText.length)}
                     </p>
                   ) : (
@@ -118,7 +162,7 @@ export function LocalVaultSummary({
                       onClick={onFocusAnalyst}
                       className="text-xs text-[#E5C158] hover:underline"
                     >
-                      Upload or paste
+                      {t.vault.uploadOrPaste}
                     </button>
                   )}
                 </div>
@@ -133,7 +177,7 @@ export function LocalVaultSummary({
                     className="inline-flex items-center gap-1 rounded-md border border-[#26262B] bg-[#0E0E10] px-1.5 py-1 text-[11px] font-medium text-[#D4D4D8] transition hover:border-[#E5C158]/40 hover:text-[#FAFAFA]"
                   >
                     <Eye className="h-3 w-3" />
-                    View
+                    {t.vault.view}
                   </button>
                   <button
                     type="button"
@@ -167,7 +211,9 @@ export function LocalVaultSummary({
                     {hasPhoto && (
                       <CheckCircle2 className="h-3.5 w-3.5 shrink-0 text-emerald-400" />
                     )}
-                    <p className="text-xs font-semibold text-[#FAFAFA]">Photo</p>
+                    <p className="text-xs font-semibold text-[#FAFAFA]">
+                      {t.vault.photo}
+                    </p>
                   </div>
                   {hasPhoto ? (
                     <span
@@ -177,7 +223,9 @@ export function LocalVaultSummary({
                           : "bg-amber-500/15 text-[#E5C158]"
                       }`}
                     >
-                      {faceVerification?.verified ? "Verified" : "Unverified"}
+                      {faceVerification?.verified
+                        ? t.vault.verified
+                        : t.vault.unverified}
                     </span>
                   ) : (
                     <button
@@ -185,7 +233,7 @@ export function LocalVaultSummary({
                       onClick={onFocusAnalyst}
                       className="text-xs text-[#A1A1AA] hover:text-[#E5C158]"
                     >
-                      Not uploaded
+                      {t.vault.notUploaded}
                     </button>
                   )}
                 </div>
@@ -216,7 +264,7 @@ export function LocalVaultSummary({
                 )}
                 <div className="min-w-0">
                   <p className="text-xs font-semibold text-[#FAFAFA]">
-                    Signature
+                    {t.vault.signature}
                   </p>
                   {hasSignature ? (
                     <div className="mt-1 flex items-center gap-2">
@@ -237,7 +285,7 @@ export function LocalVaultSummary({
                       onClick={onFocusAnalyst}
                       className="text-xs text-[#A1A1AA] hover:text-[#E5C158]"
                     >
-                      Not saved
+                      {t.vault.notSaved}
                     </button>
                   )}
                 </div>
@@ -266,7 +314,7 @@ export function LocalVaultSummary({
             >
               <span className="inline-flex items-center gap-1 text-[11px] font-medium text-[#A1A1AA]">
                 <KeyRound className="h-3 w-3 text-[#E5C158]" />
-                API Key
+                {t.vault.apiKey}
               </span>
               <span
                 className={`mt-1 text-xs font-semibold ${
@@ -284,17 +332,17 @@ export function LocalVaultSummary({
             >
               <span className="inline-flex items-center gap-1 text-[11px] font-medium text-[#A1A1AA]">
                 <History className="h-3 w-3 text-[#E5C158]" />
-                Reports
+                {t.vault.reports}
               </span>
               <span className="mt-1 text-xs font-semibold text-[#FAFAFA]">
-                {historyCount} saved
+                {historyCount} {t.vault.savedSuffix}
               </span>
             </button>
           </div>
         </div>
 
         <p className="mt-3 border-t border-[#26262B] pt-2.5 text-[11px] leading-relaxed text-[#71717A]">
-          Stored only in this browser — persists across refreshes.
+          {t.vault.footerNote}
         </p>
       </div>
 

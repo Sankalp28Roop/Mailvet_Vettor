@@ -389,12 +389,21 @@ export async function classifyOpportunitiesClient(
   }
 }
 
+function appendLanguageInstruction(
+  systemPrompt: string,
+  outputLanguage?: "en" | "ur"
+): string {
+  if (outputLanguage !== "ur") return systemPrompt;
+  return `${systemPrompt}\n\nIMPORTANT LANGUAGE REQUIREMENT: Write all human-readable string values in natural, fluent Urdu (اردو) using Urdu script, while keeping all JSON property keys and enum values (such as eligibility_status, verdict, scam_risk) in English.`;
+}
+
 export async function analyzeMessageClient(
   resumeText: string,
   emailText: string,
   subject: string,
   sender: string,
-  config: LocalAiConfig
+  config: LocalAiConfig,
+  outputLanguage: "en" | "ur" = "en"
 ): Promise<AnalysisResult> {
   const cleaned = cleanIncomingMessage(emailText);
   const messageSection = [
@@ -417,7 +426,7 @@ ${messageSection}
 
   const parsed = await callDirectAiJson<AnalysisResult>(
     config,
-    ANALYZE_SYSTEM_PROMPT,
+    appendLanguageInstruction(ANALYZE_SYSTEM_PROMPT, outputLanguage),
     prompt,
     ANALYZE_SCHEMA
   );
@@ -497,7 +506,8 @@ export async function extractResumeProfileClient(
 export async function tailorResumeClient(
   resumeText: string,
   job: JobListing,
-  config: LocalAiConfig
+  config: LocalAiConfig,
+  outputLanguage: "en" | "ur" = "en"
 ): Promise<TailoredResumeResult> {
   const prompt = `Tailor the candidate's resume for the target role below.
 
@@ -518,7 +528,10 @@ ${resumeText}
 
   return callDirectAiJson<TailoredResumeResult>(
     config,
-    "You are an executive ATS resume editor. Never invent experience, skills, or metrics. Reorder and surface only truthful, resume-backed facts.",
+    appendLanguageInstruction(
+      "You are an executive ATS resume editor. Never invent experience, skills, or metrics. Reorder and surface only truthful, resume-backed facts.",
+      outputLanguage
+    ),
     prompt,
     TAILOR_SCHEMA
   );
@@ -622,7 +635,8 @@ export async function generateUpskillingRoadmapClient(
   subjectOrRole: string,
   missingSkills: string[],
   resumeText: string,
-  config: LocalAiConfig
+  config: LocalAiConfig,
+  outputLanguage: "en" | "ur" = "en"
 ): Promise<StudentRoadmap> {
   const prompt = `Create a focused, practical 6-topic upskilling study roadmap for a student/candidate targeting:
 Subject / Target Role: ${subjectOrRole}
@@ -671,7 +685,10 @@ Return strict JSON matching:
     }>;
   }>(
     config,
-    "You are an executive technical career coach. Create concise, high-ROI study topics with concrete proof-of-work tasks.",
+    appendLanguageInstruction(
+      "You are an executive technical career coach. Create concise, high-ROI study topics with concrete proof-of-work tasks.",
+      outputLanguage
+    ),
     prompt,
     schema
   );
@@ -763,7 +780,8 @@ export async function generateTopicLessonClient(
   subject: string,
   topicTitle: string,
   topicSummary: string,
-  config: LocalAiConfig
+  config: LocalAiConfig,
+  outputLanguage: "en" | "ur" = "en"
 ): Promise<TopicLesson> {
   const prompt = `Explain this study topic clearly for a student preparing for tech roles:
 Subject / Role: ${subject}
@@ -812,7 +830,10 @@ Only include real, well-known documentation URLs (like react.dev, developer.mozi
 
   return callDirectAiJson<TopicLesson>(
     config,
-    "You are an expert computer science mentor. Explain concepts clearly with memorable real-life examples and practical snippets.",
+    appendLanguageInstruction(
+      "You are an expert computer science mentor. Explain concepts clearly with memorable real-life examples and practical snippets.",
+      outputLanguage
+    ),
     prompt,
     schema
   );

@@ -14,6 +14,7 @@ import {
   X,
 } from "lucide-react";
 import { useEffect, useState } from "react";
+import { useAppLanguage } from "@/components/LanguageProvider";
 import {
   AI_CONFIG_CHANGED_EVENT,
   clearAllSavedKeys,
@@ -37,6 +38,7 @@ export function KeysGuideModal() {
   const [googleClientDraft, setGoogleClientDraft] = useState("");
   const [savedTag, setSavedTag] = useState<string | null>(null);
   const [origin, setOrigin] = useState("http://localhost:3000");
+  const { t } = useAppLanguage();
 
   const syncFromVault = () => {
     const loaded = loadAiConfig();
@@ -105,8 +107,8 @@ export function KeysGuideModal() {
         className="fixed bottom-3.5 left-3.5 z-40 inline-flex items-center gap-2 rounded-full border border-[#E5C158]/40 bg-[#0E0E10]/95 px-3 py-2 text-xs font-semibold text-[#FAFAFA] shadow-lg shadow-black/60 backdrop-blur-md transition hover:border-[#E5C158] sm:bottom-5 sm:left-5 sm:gap-2.5 sm:px-4 sm:py-2.5 sm:text-sm"
       >
         <span aria-hidden="true">🔑</span>
-        <span className="sm:hidden">Keys Guide</span>
-        <span className="hidden sm:inline">Keys &amp; Setup Guide</span>
+        <span className="sm:hidden">{t.keysGuide.buttonShort}</span>
+        <span className="hidden sm:inline">{t.keysGuide.buttonFull}</span>
         <span
           className={`h-2.5 w-2.5 rounded-full ${
             isGeminiConfigured

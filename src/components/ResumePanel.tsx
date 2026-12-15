@@ -10,6 +10,7 @@ import {
   X,
 } from "lucide-react";
 import { useRef, useState } from "react";
+import { useAppLanguage } from "@/components/LanguageProvider";
 import { parseResumeFileClient } from "@/lib/client-parser";
 
 interface ResumePanelProps {
@@ -35,6 +36,7 @@ export function ResumePanel({
   onToggleIndexedDb,
   onError,
 }: ResumePanelProps) {
+  const { t } = useAppLanguage();
   const inputRef = useRef<HTMLInputElement>(null);
   const [isDragging, setIsDragging] = useState(false);
   const [isParsing, setIsParsing] = useState(false);
@@ -70,10 +72,10 @@ export function ResumePanel({
           </div>
           <div>
             <h2 className="text-base sm:text-lg font-semibold text-[#FAFAFA]">
-              Panel 1 — Your Resume
+              {t.panels.resumeTitle}
             </h2>
             <p className="text-sm text-[#A1A1AA]">
-              Parsed 100% locally in your browser
+              {t.panels.resumeSub}
             </p>
           </div>
         </div>
@@ -89,7 +91,7 @@ export function ResumePanel({
             }`}
           >
             <Upload className="h-3.5 w-3.5" />
-            Upload File
+            {t.panels.uploadFile}
           </button>
           <button
             type="button"
@@ -101,7 +103,7 @@ export function ResumePanel({
             }`}
           >
             <TypeIcon className="h-3.5 w-3.5" />
-            Paste Text
+            {t.panels.pasteText}
           </button>
         </div>
       </div>
@@ -222,7 +224,7 @@ export function ResumePanel({
       <label className="mt-4 flex cursor-pointer items-center justify-between gap-3 rounded-xl border border-[#26262B] bg-[#141417] px-3.5 py-2.5 text-xs sm:text-sm text-[#A1A1AA]">
         <span className="inline-flex items-center gap-2">
           <Database className="h-3.5 w-3.5 text-[#E5C158]" />
-          <span>Save on this device (IndexedDB) — auto-saved locally</span>
+          <span>{t.panels.saveIndexedDb}</span>
         </span>
         <input
           type="checkbox"

@@ -3,10 +3,12 @@
 import { ExternalLink, Scale, X } from "lucide-react";
 import Link from "next/link";
 import { useState } from "react";
+import { useAppLanguage } from "@/components/LanguageProvider";
 import { RulesContent } from "@/components/RulesContent";
 
 export function RulesRegulationsButton() {
   const [open, setOpen] = useState(false);
+  const { t } = useAppLanguage();
 
   return (
     <>
@@ -16,7 +18,7 @@ export function RulesRegulationsButton() {
         className="inline-flex items-center gap-1.5 rounded-lg border border-[#E5C158]/35 bg-[#141417] px-2.5 py-1 text-xs font-medium text-[#E5C158] transition hover:border-[#E5C158] hover:bg-[#18181B]"
       >
         <Scale className="h-3.5 w-3.5" />
-        Rules &amp; Regulations
+        {t.footer.rules}
       </button>
 
       {open && (
